@@ -311,7 +311,8 @@ class ProjectManager:
             await session.commit()
             raise MutationVersionConflictError(
                 f"Project version conflict: expected {expected_version}, "
-                f"current {current_version}"
+                f"current {current_version}",
+                current_version=current_version,
             )
         if data.name is not None:
             project.name = data.name
@@ -406,7 +407,8 @@ class ProjectManager:
                 await session.commit()
                 raise MutationVersionConflictError(
                     f"Project version conflict: expected {expected_version}, "
-                    f"current {current_version}"
+                    f"current {current_version}",
+                    current_version=current_version,
                 )
             project.deleted_at = datetime.now(UTC)
             project.version += 1

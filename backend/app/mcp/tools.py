@@ -49,11 +49,11 @@ from app.schemas.mcp_tools import (
     TaskListInput,
     TaskListResult,
     TaskMutationResult,
-    TaskSourceReference,
     TaskSummary,
     UpdateProjectInput,
     UpdateTaskInput,
 )
+from app.schemas.task import TaskSourceReference
 
 READ_ONLY = ToolAnnotations(
     readOnlyHint=True,

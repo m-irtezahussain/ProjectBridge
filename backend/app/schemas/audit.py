@@ -36,6 +36,7 @@ class AuditEventListInput(BaseModel):
     action: str | None = Field(default=None, min_length=1, max_length=100)
     outcome: str | None = Field(default=None, min_length=1, max_length=50)
     target_type: str | None = Field(default=None, min_length=1, max_length=50)
+    target_id: int | None = Field(default=None, gt=0)
     actor_user_id: int | None = Field(default=None, gt=0)
     occurred_from: datetime | None = None
     occurred_to: datetime | None = None

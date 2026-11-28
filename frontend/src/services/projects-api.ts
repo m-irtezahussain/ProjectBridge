@@ -34,25 +34,32 @@ export function getProject(projectId: number): Promise<ProjectRecord> {
   return apiRequest<ProjectRecord>(`/api/v1/projects/${projectId}`);
 }
 
-export function createProject(payload: ProjectPayload): Promise<ProjectRecord> {
-  return apiRequest<ProjectRecord>("/api/v1/projects", {
+export async function createProject(payload: ProjectPayload, idempotencyKey: string): Promise<ProjectRecord> {
+  const result = await apiRequest<Readonly<{ project: ProjectRecord; replayed: boolean }>>("/api/v1/projects", {
     method: "POST",
-    json: payload,
+    json: { ...payload, idempotency_key: idempotencyKey },
   });
+  return result.project;
 }
 
-export function updateProject(
+export async function updateProject(
   projectId: number,
   payload: ProjectPayload,
+  expectedVersion: number,
+  idempotencyKey: string,
 ): Promise<ProjectRecord> {
-  return apiRequest<ProjectRecord>(`/api/v1/projects/${projectId}`, {
+  const result = await apiRequest<Readonly<{ project: ProjectRecord; replayed: boolean }>>(`/api/v1/projects/${projectId}`, {
     method: "PATCH",
-    json: payload,
+    json: { ...payload, expected_version: expectedVersion, idempotency_key: idempotencyKey },
   });
+  return result.project;
 }
 
-export function deleteProject(projectId: number): Promise<void> {
-  return apiRequest<void>(`/api/v1/projects/${projectId}`, { method: "DELETE" });
+export function deleteProject(projectId: number, expectedVersion: number, idempotencyKey: string): Promise<Readonly<{ project_id: number; archived: boolean; replayed: boolean }>> {
+  return apiRequest(`/api/v1/projects/${projectId}`, {
+    method: "DELETE",
+    json: { expected_version: expectedVersion, idempotency_key: idempotencyKey },
+  });
 }
 
 export function updateProjectVersioned(projectId: number, payload: Partial<ProjectPayload>, expectedVersion: number, idempotencyKey: string): Promise<Readonly<{ project: ProjectRecord; replayed: boolean }>> {

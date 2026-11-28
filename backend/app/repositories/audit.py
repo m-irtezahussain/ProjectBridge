@@ -21,6 +21,7 @@ class AuditRepository:
         action: str | None,
         outcome: str | None,
         target_type: str | None,
+        target_id: int | None,
         actor_user_id: int | None,
         occurred_from: datetime | None,
         occurred_to: datetime | None,
@@ -36,6 +37,8 @@ class AuditRepository:
             filters.append(AuditEvent.outcome == outcome)
         if target_type is not None:
             filters.append(AuditEvent.target_type == target_type)
+        if target_id is not None:
+            filters.append(AuditEvent.target_id == target_id)
         if actor_user_id is not None:
             filters.append(AuditEvent.actor_user_id == actor_user_id)
         if occurred_from is not None:

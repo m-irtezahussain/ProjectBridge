@@ -92,3 +92,77 @@ class ProjectPage(BaseModel):
     limit: int
     offset: int
     has_more: bool
+
+
+class ProjectCreateRequest(ProjectCreate):
+    idempotency_key: str = Field(strict=True, min_length=1, max_length=255)
+
+    @field_validator("idempotency_key")
+    @classmethod
+    def validate_idempotency_key(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("idempotency_key must not be blank")
+        return value
+
+    def project_data(self) -> ProjectCreate:
+        return ProjectCreate.model_validate(
+            self.model_dump(exclude={"idempotency_key"})
+        )
+
+
+class ProjectUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(gt=0)
+    idempotency_key: str = Field(strict=True, min_length=1, max_length=255)
+    name: str | None = Field(default=None, min_length=MIN_NAME_LENGTH, max_length=MAX_NAME_LENGTH)
+    description: str | None = Field(default=None, max_length=MAX_PROJECT_DESCRIPTION_LENGTH)
+    status: ProjectStatus | None = None
+
+    @field_validator("idempotency_key")
+    @classmethod
+    def validate_idempotency_key(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("idempotency_key must not be blank")
+        return value
+
+    @model_validator(mode="after")
+    def require_update(self) -> "ProjectUpdateRequest":
+        if not (self.model_fields_set - {"expected_version", "idempotency_key"}):
+            raise ValueError("At least one project field must be provided")
+        return self
+
+    def project_data(self) -> ProjectUpdate:
+        fields = self.model_fields_set - {"expected_version", "idempotency_key"}
+        return ProjectUpdate.model_validate(
+            {field: getattr(self, field) for field in fields}
+        )
+
+
+class ProjectMutationResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    project: ProjectRead
+    replayed: bool
+
+
+class ProjectArchiveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(gt=0)
+    idempotency_key: str = Field(strict=True, min_length=1, max_length=255)
+
+    @field_validator("idempotency_key")
+    @classmethod
+    def validate_idempotency_key(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("idempotency_key must not be blank")
+        return value
+
+
+class ProjectArchiveResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    project_id: int
+    archived: bool = True
+    replayed: bool

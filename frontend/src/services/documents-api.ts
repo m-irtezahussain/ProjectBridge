@@ -35,6 +35,7 @@ export type InitiateDocumentUploadPayload = Readonly<{
   mime_type: SupportedDocumentMime;
   size_bytes: number;
   project_id?: number | null;
+  idempotency_key: string;
 }>;
 
 export type InitiateDocumentUploadResult = Readonly<{

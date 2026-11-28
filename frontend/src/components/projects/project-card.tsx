@@ -2,14 +2,14 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 
 import { Icon } from "@/components/ui/icon";
-import type { ProjectItem } from "@/components/projects/project-data";
+import type { ProjectRecord } from "@/services/projects-api";
 
 type ProjectCardProps = Readonly<{
-  project: ProjectItem;
+  project: ProjectRecord;
   index: number;
   deleting: boolean;
-  onEdit: (project: ProjectItem) => void;
-  onDelete: (project: ProjectItem) => void;
+  onEdit: (project: ProjectRecord) => void;
+  onDelete: (project: ProjectRecord) => void;
 }>;
 
 export function ProjectCard({ project, index, deleting, onEdit, onDelete }: ProjectCardProps) {

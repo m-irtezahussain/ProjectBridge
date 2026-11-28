@@ -10,6 +10,7 @@ from app.core.managers import (
     AuditManager,
     AuthManager,
     ContextResourceManager,
+    DashboardManager,
     DocumentManager,
     IngestionManager,
     OAuthManager,
@@ -125,6 +126,14 @@ def get_audit_manager() -> AuditManager:
 
 
 AuditManagerDep = Annotated[AuditManager, Depends(get_audit_manager)]
+
+
+@lru_cache
+def get_dashboard_manager() -> DashboardManager:
+    return DashboardManager()
+
+
+DashboardManagerDep = Annotated[DashboardManager, Depends(get_dashboard_manager)]
 
 
 @lru_cache

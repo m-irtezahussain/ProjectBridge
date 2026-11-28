@@ -4,6 +4,7 @@ import type {
   TaskStatus,
 } from "@/components/project-workspace/task-data";
 import { ApiError, apiRequest, type OffsetPage, type PageOptions, queryString, type SortOrder } from "./api-client";
+import type { ActionOrigin } from "./documents-api";
 
 export type TaskPayload = Readonly<{
   title: string;
@@ -20,6 +21,33 @@ export type TaskRecord = ProjectTask & Readonly<{
   source_document_id: number | null;
   source_candidate_id: number | null;
   version: number;
+}>;
+
+export type TaskSourceReference = Readonly<{
+  task_id: number;
+  project_id: number;
+  task_created_via: ProjectTask["created_by"];
+  has_document_source: boolean;
+  document_id: number | null;
+  document_project_id: number | null;
+  original_filename: string | null;
+  content_sha256: string | null;
+  candidate_id: number | null;
+  ingestion_run_id: number | null;
+  source_excerpt: string | null;
+  page_number: number | null;
+  source_line_start: number | null;
+  source_line_end: number | null;
+  extractor: string | null;
+  extractor_version: string | null;
+  extracted_via: ActionOrigin | null;
+  ocr_status: string | null;
+  ocr_engine: string | null;
+  ocr_engine_version: string | null;
+  ocr_model: string | null;
+  ocr_language: string | null;
+  ingestion_initiated_by_user_id: number | null;
+  ingestion_initiated_via: ActionOrigin | null;
 }>;
 
 export { ApiError as TasksApiError };
@@ -54,26 +82,37 @@ export function getTask(projectId: number, taskId: number): Promise<TaskRecord> 
   return apiRequest<TaskRecord>(taskPath(projectId, taskId));
 }
 
-export function createTask(projectId: number, payload: TaskPayload): Promise<TaskRecord> {
-  return apiRequest<TaskRecord>(taskPath(projectId), {
-    method: "POST",
-    json: payload,
-  });
+export function getTaskSourceReference(projectId: number, taskId: number): Promise<TaskSourceReference> {
+  return apiRequest<TaskSourceReference>(`${taskPath(projectId, taskId)}/source`);
 }
 
-export function updateTask(
+export async function createTask(projectId: number, payload: TaskPayload, idempotencyKey: string): Promise<TaskRecord> {
+  const result = await apiRequest<Readonly<{ task: TaskRecord; replayed: boolean }>>(taskPath(projectId), {
+    method: "POST",
+    json: { ...payload, idempotency_key: idempotencyKey },
+  });
+  return result.task;
+}
+
+export async function updateTask(
   projectId: number,
   taskId: number,
   payload: TaskUpdatePayload,
+  expectedVersion: number,
+  idempotencyKey: string,
 ): Promise<TaskRecord> {
-  return apiRequest<TaskRecord>(taskPath(projectId, taskId), {
+  const result = await apiRequest<Readonly<{ task: TaskRecord; replayed: boolean }>>(taskPath(projectId, taskId), {
     method: "PATCH",
-    json: payload,
+    json: { ...payload, expected_version: expectedVersion, idempotency_key: idempotencyKey },
   });
+  return result.task;
 }
 
-export function deleteTask(projectId: number, taskId: number): Promise<void> {
-  return apiRequest<void>(taskPath(projectId, taskId), { method: "DELETE" });
+export function deleteTask(projectId: number, taskId: number, expectedVersion: number, idempotencyKey: string): Promise<Readonly<{ task_id: number; archived: boolean; replayed: boolean }>> {
+  return apiRequest(taskPath(projectId, taskId), {
+    method: "DELETE",
+    json: { expected_version: expectedVersion, idempotency_key: idempotencyKey },
+  });
 }
 
 export function updateTaskVersioned(projectId: number, taskId: number, payload: TaskUpdatePayload, expectedVersion: number, idempotencyKey: string): Promise<Readonly<{ task: TaskRecord; replayed: boolean }>> {

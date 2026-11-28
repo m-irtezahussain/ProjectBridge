@@ -19,6 +19,7 @@ export type AuditEventListOptions = PageOptions & Readonly<{
   action?: string;
   outcome?: string;
   target_type?: string;
+  target_id?: number;
   actor_user_id?: number;
   occurred_from?: Date | string;
   occurred_to?: Date | string;

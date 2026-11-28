@@ -304,7 +304,8 @@ class IngestionManager:
             await session.rollback()
             raise MutationVersionConflictError(
                 f"Ingestion version conflict: expected {expected_version}, "
-                f"current {run.version}"
+                f"current {run.version}",
+                current_version=run.version,
             )
         candidates = await self._ingestion.list_candidates(
             session, principal.business_id, run_id
@@ -400,7 +401,8 @@ class IngestionManager:
             await session.rollback()
             raise MutationVersionConflictError(
                 f"Ingestion version conflict: expected {expected_version}, "
-                f"current {run.version}"
+                f"current {run.version}",
+                current_version=run.version,
             )
         if run.status not in {
             IngestionStatus.FAILED,

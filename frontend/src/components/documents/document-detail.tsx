@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
 import { ApiError, VersionConflictError } from "@/services/api-client";
@@ -35,6 +35,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
   const [error, setError] = useState("");
   const [archiving, setArchiving] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const archiveKey = useRef(crypto.randomUUID());
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
@@ -86,11 +87,16 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
     setArchiving(true);
     setError("");
     try {
-      await archiveDocument(document.id, document.version, crypto.randomUUID());
+      await archiveDocument(document.id, document.version, archiveKey.current);
       router.push("/documents");
     } catch (archiveError) {
-      if (archiveError instanceof VersionConflictError) await load();
-      setError(archiveError instanceof Error ? archiveError.message : "The document could not be archived.");
+      if (archiveError instanceof VersionConflictError) {
+        archiveKey.current = crypto.randomUUID();
+        await load();
+        setError("This document changed elsewhere, so it was not archived. The latest record is shown; review it and try again.");
+      } else {
+        setError(archiveError instanceof Error ? archiveError.message : "The document could not be archived.");
+      }
       setArchiving(false);
     }
   }

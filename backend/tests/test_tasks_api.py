@@ -1,8 +1,10 @@
 from collections.abc import AsyncIterator
+from types import SimpleNamespace
 
 from httpx import ASGITransport, AsyncClient
 
 from app.core.services.mcp_auth import AuthenticatedPrincipal
+from app.core.services.mcp_mutations import MCPMutationResult
 from app.db import get_session
 from app.deps import get_task_manager, get_web_principal
 from app.main import create_app
@@ -36,49 +38,82 @@ class FakeTaskManager:
         self.list_options = options
         return [self.task], 1
 
-    async def get_task(
+    async def get_task_for_principal(
         self,
         _session: object,
-        _token: str | None,
+        _principal: object,
         _project_id: int,
         _task_id: int,
     ) -> Task:
         return self.task
 
-    async def create_task(
+    async def get_source_reference_for_principal(
+        self, *_args: object
+    ) -> SimpleNamespace:
+        return SimpleNamespace(
+            task=self.task,
+            document=SimpleNamespace(
+                id=9,
+                project_id=4,
+                original_filename="release-notes.png",
+                content_sha256="a" * 64,
+            ),
+            candidate=SimpleNamespace(
+                id=12,
+                source_excerpt="TODO: Prepare release",
+                page_number=1,
+                source_line_start=4,
+                source_line_end=4,
+                extractor="safe_marker_extractor",
+                extractor_version="1.0",
+                extracted_via=ActionOrigin.WORKER,
+            ),
+            document_text=SimpleNamespace(
+                status=SimpleNamespace(value="completed"),
+                engine="paddleocr",
+                engine_version="3.7.0",
+                model="PP-OCRv6_small",
+                language="en",
+            ),
+            ingestion_run=SimpleNamespace(
+                id=18,
+                requested_by_user_id=7,
+                initiated_via=ActionOrigin.MCP,
+                ocr_status=SimpleNamespace(value="completed"),
+            ),
+        )
+
+    async def create_task_for_principal(
         self,
         _session: object,
-        _token: str | None,
+        _principal: object,
         _project_id: int,
         data: object,
-    ) -> Task:
+        _key: str,
+    ) -> MCPMutationResult[Task]:
         self.task.title = data.title  # type: ignore[attr-defined]
         self.task.description = data.description  # type: ignore[attr-defined]
         self.task.status = data.status  # type: ignore[attr-defined]
         self.task.priority = data.priority  # type: ignore[attr-defined]
-        return self.task
+        return MCPMutationResult(self.task, False)
 
-    async def update_task(
+    async def update_task_for_principal(
         self,
         _session: object,
-        _token: str | None,
+        _principal: object,
         _project_id: int,
         _task_id: int,
         data: object,
-    ) -> Task:
+        _expected_version: int,
+        _key: str,
+    ) -> MCPMutationResult[Task]:
         for field in ("title", "description", "status", "priority"):
             if field in data.model_fields_set:  # type: ignore[attr-defined]
                 setattr(self.task, field, getattr(data, field))
-        return self.task
+        return MCPMutationResult(self.task, False)
 
-    async def dismiss_task(
-        self,
-        _session: object,
-        _token: str | None,
-        _project_id: int,
-        _task_id: int,
-    ) -> None:
-        return None
+    async def archive_task_for_principal(self, *_args: object) -> bool:
+        return False
 
 
 async def fake_session() -> AsyncIterator[object]:
@@ -99,6 +134,7 @@ async def test_tasks_crud_contract_and_validation() -> None:
             "/api/v1/projects/4/tasks?priority=medium&query=release&limit=10&sort_by=title&sort_order=asc"
         )
         fetched = await client.get("/api/v1/projects/4/tasks/5")
+        source = await client.get("/api/v1/projects/4/tasks/5/source")
         created = await client.post(
             "/api/v1/projects/4/tasks",
             json={
@@ -106,12 +142,22 @@ async def test_tasks_crud_contract_and_validation() -> None:
                 "description": "  Confirm   every dependency. ",
                 "status": "in process",
                 "priority": "high",
+                "idempotency_key": "create-task",
             },
         )
         updated = await client.patch(
-            "/api/v1/projects/4/tasks/5", json={"status": "in review"}
+            "/api/v1/projects/4/tasks/5",
+            json={
+                "status": "in review",
+                "expected_version": 1,
+                "idempotency_key": "update-task",
+            },
         )
-        dismissed = await client.delete("/api/v1/projects/4/tasks/5")
+        dismissed = await client.request(
+            "DELETE",
+            "/api/v1/projects/4/tasks/5",
+            json={"expected_version": 1, "idempotency_key": "archive-task"},
+        )
         invalid = await client.post(
             "/api/v1/projects/4/tasks",
             json={
@@ -136,8 +182,35 @@ async def test_tasks_crud_contract_and_validation() -> None:
         "descending": False,
     }
     assert fetched.status_code == 200
+    assert source.status_code == 200
+    assert source.json() == {
+        "task_id": 5,
+        "project_id": 4,
+        "task_created_via": "api",
+        "has_document_source": True,
+        "document_id": 9,
+        "document_project_id": 4,
+        "original_filename": "release-notes.png",
+        "content_sha256": "a" * 64,
+        "candidate_id": 12,
+        "ingestion_run_id": 18,
+        "source_excerpt": "TODO: Prepare release",
+        "page_number": 1,
+        "source_line_start": 4,
+        "source_line_end": 4,
+        "extractor": "safe_marker_extractor",
+        "extractor_version": "1.0",
+        "extracted_via": "worker",
+        "ocr_status": "completed",
+        "ocr_engine": "paddleocr",
+        "ocr_engine_version": "3.7.0",
+        "ocr_model": "PP-OCRv6_small",
+        "ocr_language": "en",
+        "ingestion_initiated_by_user_id": 7,
+        "ingestion_initiated_via": "mcp",
+    }
     assert created.status_code == 201
-    assert created.json() == {
+    assert created.json()["task"] == {
         "id": 5,
         "title": "Prepare launch",
         "description": "Confirm every dependency.",
@@ -152,8 +225,8 @@ async def test_tasks_crud_contract_and_validation() -> None:
         "version": 1,
     }
     assert updated.status_code == 200
-    assert updated.json()["status"] == "in review"
-    assert dismissed.status_code == 204
+    assert updated.json()["task"]["status"] == "in review"
+    assert dismissed.status_code == 200
     assert invalid.status_code == 422
 
 

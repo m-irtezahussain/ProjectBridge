@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { listAuditEvents } from "../src/services/audit-api";
-import { listDocuments, uploadDocumentFile } from "../src/services/documents-api";
+import { getDashboardSummary } from "../src/services/dashboard-api";
+import { initiateDocumentUpload, listDocuments, uploadDocumentFile } from "../src/services/documents-api";
 import { confirmTaskCandidates } from "../src/services/ingestion-api";
 import { searchProjectKnowledge } from "../src/services/search-api";
 import { listProjectsPage } from "../src/services/projects-api";
@@ -10,6 +11,36 @@ import { listTasksPage } from "../src/services/tasks-api";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("shared domain API clients", () => {
+  it("loads the real dashboard from one aggregate endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({
+      metrics: { active_projects: 2 }, projects: [], recent_tasks: [], activity: [],
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getDashboardSummary()).resolves.toMatchObject({ metrics: { active_projects: 2 } });
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
+      "http://localhost:8000/api/v1/dashboard",
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends one logical upload idempotency key to initiation", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ document: { id: 7 }, upload: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await initiateDocumentUpload({
+      filename: "scope.pdf",
+      mime_type: "application/pdf",
+      size_bytes: 128,
+      project_id: 4,
+      idempotency_key: "upload-scope-once",
+    });
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
+      idempotency_key: "upload-scope-once",
+    });
+  });
+
   it("serializes project and task discovery filters", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(Response.json({ projects: [], total: 0, limit: 24, offset: 24, has_more: false }))
@@ -88,9 +119,9 @@ describe("shared domain API clients", () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ items: [], total: 0, limit: 20, offset: 0 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(listAuditEvents({ interface: "mcp", limit: 20 })).resolves.toMatchObject({ has_more: false });
+    await expect(listAuditEvents({ interface: "mcp", target_type: "project", target_id: 42, actor_user_id: 7, limit: 20 })).resolves.toMatchObject({ has_more: false });
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
-      "http://localhost:8000/api/v1/audit-events?interface=mcp&limit=20",
+      "http://localhost:8000/api/v1/audit-events?interface=mcp&target_type=project&target_id=42&actor_user_id=7&limit=20",
     );
   });
 });

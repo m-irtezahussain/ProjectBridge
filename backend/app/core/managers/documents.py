@@ -86,6 +86,7 @@ class DocumentManager:
         session: AsyncSession,
         principal: AuthenticatedPrincipal,
         data: InitiateDocumentUploadInput,
+        idempotency_key: str | None = None,
     ) -> tuple[Document, PresignedPost]:
         await self._require_business(session, principal)
         if data.project_id is not None:
@@ -100,6 +101,43 @@ class DocumentManager:
             data.size_bytes,
             self._settings.document_max_bytes,
         )
+        claim = None
+        fingerprint = request_fingerprint("initiate_document_upload", data)
+        if idempotency_key is not None:
+            claim = await self._idempotency.claim(
+                session,
+                principal=principal,
+                tool_name="initiate_document_upload",
+                idempotency_key=idempotency_key,
+                fingerprint=fingerprint,
+            )
+            replay = completed_idempotency_replay(
+                claim, fingerprint=fingerprint, result_type="document_upload"
+            )
+            if replay is not None:
+                document = await self._documents.get(
+                    session, principal.business_id, claim.record.result_id or 0
+                )
+                if document is None:
+                    raise RuntimeError("Stored document upload result is invalid")
+                if document.status not in {
+                    DocumentStatus.PENDING,
+                    DocumentStatus.FAILED,
+                }:
+                    raise DocumentStateConflictError(
+                        "This upload request has already been finalized"
+                    )
+                upload = await self._storage.create_upload(
+                    document.quarantine_key,
+                    document.declared_mime_type,
+                    document.declared_size,
+                )
+                if document.status is DocumentStatus.FAILED:
+                    document.status = DocumentStatus.PENDING
+                    document.failure_code = None
+                    document.failure_message = None
+                await session.commit()
+                return document, upload
         quarantine_key = (
             f"businesses/{principal.business_id}/quarantine/{uuid4().hex}"
         )
@@ -144,6 +182,13 @@ class DocumentManager:
                 target_id=document.id,
                 outcome="storage_failed",
             )
+            if claim is not None:
+                self._idempotency.complete(
+                    claim.record,
+                    result_type="document_upload",
+                    result_id=document.id,
+                    response_body={"id": document.id, "version": document.version},
+                )
             await session.commit()
             raise
         self._document_audit.add(
@@ -163,6 +208,13 @@ class DocumentManager:
             target_id=document.id,
             outcome="success",
         )
+        if claim is not None:
+            self._idempotency.complete(
+                claim.record,
+                result_type="document_upload",
+                result_id=document.id,
+                response_body={"id": document.id, "version": document.version},
+            )
         await session.commit()
         await session.refresh(document)
         return document, upload
@@ -487,7 +539,8 @@ class DocumentManager:
                 await session.rollback()
                 raise MutationVersionConflictError(
                     f"Document version conflict: expected {expected_version}, "
-                    f"current {document.version}"
+                    f"current {document.version}",
+                    current_version=document.version,
                 )
             document.archived_at = datetime.now(UTC)
             document.status = DocumentStatus.ARCHIVED

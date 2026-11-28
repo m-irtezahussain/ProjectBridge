@@ -22,12 +22,18 @@ async def list_audit_events(
     action: Annotated[str | None, Query(min_length=1, max_length=100)] = None,
     outcome: Annotated[str | None, Query(min_length=1, max_length=50)] = None,
     target_type: Annotated[str | None, Query(min_length=1, max_length=50)] = None,
+    target_id: Annotated[int | None, Query(gt=0)] = None,
     actor_user_id: Annotated[int | None, Query(gt=0)] = None,
     occurred_from: datetime | None = None,
     occurred_to: datetime | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> AuditEventPage:
+    if occurred_from is not None and occurred_to is not None and occurred_from > occurred_to:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "occurred_from must be earlier than or equal to occurred_to",
+        )
     try:
         items, total = await manager.list_for_rest(
             session,
@@ -36,6 +42,7 @@ async def list_audit_events(
             action=action,
             outcome=outcome,
             target_type=target_type,
+            target_id=target_id,
             actor_user_id=actor_user_id,
             occurred_from=occurred_from,
             occurred_to=occurred_to,

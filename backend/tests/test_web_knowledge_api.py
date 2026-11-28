@@ -228,6 +228,7 @@ async def test_document_rest_contract() -> None:
                 "mime_type": "application/pdf",
                 "size_bytes": 128,
                 "project_id": 5,
+                "idempotency_key": "upload-11",
             },
         )
         listed = await client.get("/api/v1/documents?project_id=5&limit=10")

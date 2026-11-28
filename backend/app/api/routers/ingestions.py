@@ -33,6 +33,15 @@ DocumentId = Annotated[int, Path(gt=0)]
 
 
 def _raise_http_error(error: Exception) -> None:
+    if isinstance(error, MutationVersionConflictError):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "conflict",
+                "message": "This ingestion changed elsewhere. The latest state has been reloaded.",
+                "current_version": error.current_version,
+            },
+        ) from error
     if isinstance(
         error,
         (DocumentNotFoundError, IngestionNotFoundError, ProjectNotFoundError),
@@ -47,7 +56,6 @@ def _raise_http_error(error: Exception) -> None:
             IngestionConflictError,
             IdempotencyConflictError,
             IdempotencyInProgressError,
-            MutationVersionConflictError,
         ),
     ):
         code = status.HTTP_409_CONFLICT

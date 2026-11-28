@@ -47,7 +47,7 @@ export function DashboardFrame({ children, userName, userEmail }: DashboardFrame
         <nav className="dashboard-nav dashboard-nav--utility" aria-label="Account navigation">
           <small>Manage</small>
           {dashboardUtilityNav.map((item) => (
-            <Link href={item.href} key={item.label} onClick={() => setSidebarOpen(false)}>
+            <Link className={!item.href.includes("#") && pathname === item.href ? "active" : ""} href={item.href} key={item.label} onClick={() => setSidebarOpen(false)}>
               <Icon name={item.icon} /><span>{item.label}</span>
             </Link>
           ))}

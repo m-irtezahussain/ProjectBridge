@@ -532,7 +532,8 @@ class TaskManager:
             )
             await session.commit()
             raise MutationVersionConflictError(
-                f"Task version conflict: expected {expected_version}, current {current_version}"
+                f"Task version conflict: expected {expected_version}, current {current_version}",
+                current_version=current_version,
             )
         if data.title is not None:
             task.title = data.title
@@ -645,7 +646,8 @@ class TaskManager:
                 await session.commit()
                 raise MutationVersionConflictError(
                     f"Task version conflict: expected {expected_version}, "
-                    f"current {current_version}"
+                    f"current {current_version}",
+                    current_version=current_version,
                 )
             task.is_deleted = True
             task.version += 1
@@ -692,7 +694,7 @@ class TaskManager:
         principal: MCPPrincipal,
         project_id: int,
         task_id: int,
-        assignee_id: int,
+        assignee_id: int | None,
         expected_version: int,
         idempotency_key: str,
     ) -> MCPMutationResult[Task]:
@@ -752,7 +754,8 @@ class TaskManager:
             )
             await session.commit()
             raise MutationVersionConflictError(
-                f"Task version conflict: expected {expected_version}, current {current_version}"
+                f"Task version conflict: expected {expected_version}, current {current_version}",
+                current_version=current_version,
             )
         try:
             await self._validate_assignee(

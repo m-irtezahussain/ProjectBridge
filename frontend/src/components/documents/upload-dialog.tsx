@@ -33,6 +33,7 @@ const phaseCopy: Record<UploadPhase, string> = {
 
 export function UploadDialog({ projects, onClose, onUploaded }: UploadDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const idempotencyKeyRef = useRef(crypto.randomUUID());
   const [file, setFile] = useState<File | null>(null);
   const [projectId, setProjectId] = useState<number | "">("");
   const [phase, setPhase] = useState<UploadPhase>("ready");
@@ -44,6 +45,7 @@ export function UploadDialog({ projects, onClose, onUploaded }: UploadDialogProp
     const validationError = validateDocumentFile(nextFile);
     setError(validationError ?? "");
     setFile(validationError ? null : nextFile);
+    if (!validationError) idempotencyKeyRef.current = crypto.randomUUID();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -57,6 +59,7 @@ export function UploadDialog({ projects, onClose, onUploaded }: UploadDialogProp
         mime_type: file.type as "application/pdf" | "image/jpeg" | "image/png",
         size_bytes: file.size,
         project_id: projectId || null,
+        idempotency_key: idempotencyKeyRef.current,
       });
       setPhase("uploading");
       await uploadDocumentFile(target.upload, file);

@@ -25,16 +25,16 @@ describe("projects API service", () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(Response.json({ projects: [project], total: 1, limit: 100, offset: 0, has_more: false }))
       .mockResolvedValueOnce(Response.json(project))
-      .mockResolvedValueOnce(Response.json(project, { status: 201 }))
-      .mockResolvedValueOnce(Response.json({ ...project, status: "Completed" }))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+      .mockResolvedValueOnce(Response.json({ project, replayed: false }, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ project: { ...project, status: "Completed" }, replayed: false }))
+      .mockResolvedValueOnce(Response.json({ project_id: 8, archived: true, replayed: false }));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(listProjects()).resolves.toEqual([project]);
     await expect(getProject(8)).resolves.toEqual(project);
-    await expect(createProject({ name: project.name, description: project.description, status: project.status })).resolves.toEqual(project);
-    await expect(updateProject(8, { name: project.name, description: null, status: "Completed" })).resolves.toMatchObject({ status: "Completed" });
-    await expect(deleteProject(8)).resolves.toBeUndefined();
+    await expect(createProject({ name: project.name, description: project.description, status: project.status }, "create-8")).resolves.toEqual(project);
+    await expect(updateProject(8, { name: project.name, description: null, status: "Completed" }, 1, "update-8")).resolves.toMatchObject({ status: "Completed" });
+    await expect(deleteProject(8, 2, "archive-8")).resolves.toMatchObject({ archived: true });
 
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       "http://localhost:8000/api/v1/projects?limit=100",
@@ -47,6 +47,17 @@ describe("projects API service", () => {
     expect(fetchMock.mock.calls.map(([, init]) => init.method ?? "GET")).toEqual([
       "GET", "GET", "POST", "PATCH", "DELETE",
     ]);
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toMatchObject({
+      idempotency_key: "create-8",
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[3]?.[1]?.body))).toMatchObject({
+      expected_version: 1,
+      idempotency_key: "update-8",
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[4]?.[1]?.body))).toMatchObject({
+      expected_version: 2,
+      idempotency_key: "archive-8",
+    });
   });
 
   it("surfaces backend validation errors", async () => {
@@ -55,7 +66,7 @@ describe("projects API service", () => {
       { status: 422 },
     )));
 
-    await expect(createProject({ name: "A", description: null, status: "Planning" }))
+    await expect(createProject({ name: "A", description: null, status: "Planning" }, "invalid-project"))
       .rejects.toThrow("Invalid project status");
   });
 });

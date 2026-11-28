@@ -7,6 +7,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { flushSync } from "react-dom";
 
 import { Icon } from "@/components/ui/icon";
+import { TaskSourceViewer } from "@/components/project-workspace/task-source-viewer";
+import { VersionConflictError } from "@/services/api-client";
 import {
   calendarCells,
   moveTask,
@@ -14,7 +16,6 @@ import {
   taskPriorityLabel,
   taskStatusClass,
   tasksForStatus,
-  type ProjectTask,
   type TaskPriority,
   type TaskStatus,
   type TaskView,
@@ -24,10 +25,12 @@ import { getProject } from "@/services/projects-api";
 import {
   createTask as createTaskRequest,
   deleteTask as deleteTaskRequest,
+  getTask,
   listTasksPage,
   updateTask as updateTaskRequest,
   type TaskPayload,
   type TaskListOptions,
+  type TaskRecord,
 } from "@/services/tasks-api";
 
 const views: readonly Readonly<{ id: TaskView; label: string; icon: "kanban" | "list" | "calendar" }>[] = [
@@ -640,17 +643,19 @@ function TaskCard({
   onDragStart,
   onDragEnd,
   onStatusChange,
+  onSource,
   onEdit,
   onDelete,
 }: Readonly<{
-  task: ProjectTask;
+  task: TaskRecord;
   index: number;
   dragging: boolean;
   onDragStart: (event: DragEvent<HTMLElement>, taskId: number) => void;
   onDragEnd: () => void;
   onStatusChange: (taskId: number, status: TaskStatus) => void;
-  onEdit: (task: ProjectTask) => void;
-  onDelete: (task: ProjectTask) => void;
+  onSource: (task: TaskRecord) => void;
+  onEdit: (task: TaskRecord) => void;
+  onDelete: (task: TaskRecord) => void;
 }>) {
   return (
     <article
@@ -663,6 +668,7 @@ function TaskCard({
       <div className="task-card__meta">
         <span className={`task-priority task-priority--${task.priority}`}>{taskPriorityLabel(task.priority)}</span>
         <span className="task-card__actions">
+          {task.source_document_id !== null && <button type="button" aria-label={`View source for ${task.title}`} title="View source provenance" onClick={() => onSource(task)}><Icon name="document" /></button>}
           <button type="button" aria-label={`Edit ${task.title}`} onClick={() => onEdit(task)}><Icon name="edit" /></button>
           <button type="button" aria-label={`Delete ${task.title}`} onClick={() => onDelete(task)}><Icon name="trash" /></button>
         </span>
@@ -705,7 +711,7 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
   const offset = positiveOffset(searchParams.get("offset"));
   const [project, setProject] = useState<ProjectItem | null>(null);
   const [projectError, setProjectError] = useState("");
-  const [tasks, setTasks] = useState<ProjectTask[]>([]);
+  const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [tasksTotal, setTasksTotal] = useState(0);
   const [tasksLoading, setTasksLoading] = useState(true);
   const [tasksError, setTasksError] = useState("");
@@ -718,8 +724,10 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<ProjectTask | null>(null);
-  const [taskToDelete, setTaskToDelete] = useState<ProjectTask | null>(null);
+  const [editingTask, setEditingTask] = useState<TaskRecord | null>(null);
+  const [taskToDelete, setTaskToDelete] = useState<TaskRecord | null>(null);
+  const [sourceTask, setSourceTask] = useState<TaskRecord | null>(null);
+  const [taskMutationKey, setTaskMutationKey] = useState(() => crypto.randomUUID());
   const [dialogStatus, setDialogStatus] = useState<TaskStatus>("todo");
   const [dialogPriority, setDialogPriority] = useState<TaskPriority>("medium");
   const [savingTask, setSavingTask] = useState(false);
@@ -727,6 +735,7 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
   const [notice, setNotice] = useState("");
   const mutationQueues = useRef(new Map<number, Promise<void>>());
   const noticeTimer = useRef<number | undefined>(undefined);
+  const archiveKeys = useRef(new Map<number, string>());
 
   const replaceParams = useCallback((changes: Readonly<Record<string, string | null>>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -823,12 +832,31 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
     transitionUpdate(() => setTasks((current) => moveTask(current, taskId, status)));
     queueMutation(taskId, async () => {
       try {
-        const updated = await updateTaskRequest(projectId, taskId, { status });
+        const updated = await updateTaskRequest(
+          projectId,
+          taskId,
+          { status },
+          task.version,
+          crypto.randomUUID(),
+        );
         setTasks((current) => current.map((item) => (
           item.id === taskId && item.status === status ? updated : item
         )));
         announce(`${task.title} moved to ${taskColumns.find((column) => column.id === status)?.label}.`);
       } catch (error) {
+        if (error instanceof VersionConflictError) {
+          try {
+            const latest = await getTask(projectId, taskId);
+            transitionUpdate(() => setTasks((current) => current.map((item) => (
+              item.id === taskId ? latest : item
+            ))));
+            announce(`${task.title} changed elsewhere. The latest status has been loaded.`);
+            return;
+          } catch (refreshError) {
+            announce(refreshError instanceof Error ? refreshError.message : "The latest task could not be loaded.");
+            return;
+          }
+        }
         transitionUpdate(() => setTasks((current) => current.map((item) => (
           item.id === taskId && item.status === status
             ? { ...item, status: previousStatus }
@@ -859,14 +887,16 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
     setDialogStatus("todo");
     setDialogPriority("medium");
     setTaskDialogError("");
+    setTaskMutationKey(crypto.randomUUID());
     setTaskDialogOpen(true);
   }
 
-  function openEditTask(task: ProjectTask) {
+  function openEditTask(task: TaskRecord) {
     setEditingTask(task);
     setDialogStatus(task.status);
     setDialogPriority(task.priority);
     setTaskDialogError("");
+    setTaskMutationKey(crypto.randomUUID());
     setTaskDialogOpen(true);
   }
 
@@ -885,8 +915,14 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
     setTaskDialogError("");
     try {
       const saved = editingTask
-        ? await updateTaskRequest(projectId, editingTask.id, payload)
-        : await createTaskRequest(projectId, payload);
+        ? await updateTaskRequest(
+          projectId,
+          editingTask.id,
+          payload,
+          editingTask.version,
+          taskMutationKey,
+        )
+        : await createTaskRequest(projectId, payload, taskMutationKey);
       transitionUpdate(() => setTasks((current) => editingTask
         ? current.map((task) => task.id === saved.id ? saved : task)
         : [saved, ...current]));
@@ -895,6 +931,19 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
       setEditingTask(null);
       announce(editingTask ? `${title} was updated.` : `${title} was added.`);
     } catch (error) {
+      if (error instanceof VersionConflictError && editingTask) {
+        try {
+          const latest = await getTask(projectId, editingTask.id);
+          setEditingTask(latest);
+          setTaskMutationKey(crypto.randomUUID());
+          setTaskDialogError("This task changed elsewhere. Your draft is still here; review it against the latest record and save again.");
+          setTasks((current) => current.map((item) => item.id === latest.id ? latest : item));
+          return;
+        } catch (refreshError) {
+          setTaskDialogError(refreshError instanceof Error ? refreshError.message : "The latest task could not be loaded.");
+          return;
+        }
+      }
       setTaskDialogError(error instanceof Error ? error.message : "Task could not be saved.");
     } finally {
       setSavingTask(false);
@@ -905,14 +954,32 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
     if (!taskToDelete) return;
     const task = taskToDelete;
     const originalIndex = tasks.findIndex((item) => item.id === task.id);
+    const idempotencyKey = archiveKeys.current.get(task.id) ?? crypto.randomUUID();
+    archiveKeys.current.set(task.id, idempotencyKey);
     setTaskToDelete(null);
     transitionUpdate(() => setTasks((current) => current.filter((item) => item.id !== task.id)));
     try {
-      await deleteTaskRequest(projectId, task.id);
+      await deleteTaskRequest(projectId, task.id, task.version, idempotencyKey);
+      archiveKeys.current.delete(task.id);
       setTasksTotal((current) => Math.max(0, current - 1));
       setReloadVersion((value) => value + 1);
       announce(`${task.title} was deleted.`);
     } catch (error) {
+      if (error instanceof VersionConflictError) {
+        archiveKeys.current.delete(task.id);
+        try {
+          const latest = await getTask(projectId, task.id);
+          transitionUpdate(() => setTasks((current) => {
+            const withoutStale = current.filter((item) => item.id !== task.id);
+            withoutStale.splice(Math.max(0, originalIndex), 0, latest);
+            return withoutStale;
+          }));
+          announce(`${task.title} changed elsewhere, so it was not deleted. The latest record is shown.`);
+        } catch (refreshError) {
+          announce(refreshError instanceof Error ? refreshError.message : "The latest task could not be loaded.");
+        }
+        return;
+      }
       transitionUpdate(() => setTasks((current) => {
         if (current.some((item) => item.id === task.id)) return current;
         const restored = [...current];
@@ -1026,6 +1093,7 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
                           setDragOverStatus(null);
                         }}
                         onStatusChange={changeTaskStatus}
+                        onSource={setSourceTask}
                         onEdit={openEditTask}
                         onDelete={setTaskToDelete}
                         key={task.id}
@@ -1060,7 +1128,7 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
                     </span>
                   </div>
                   <em className={`task-priority task-priority--${task.priority}`}>{taskPriorityLabel(task.priority)}</em>
-                  <span className="task-list__source">{task.created_by.toUpperCase()}</span>
+                  {task.source_document_id !== null ? <button className="task-list__source-link" type="button" onClick={() => setSourceTask(task)}><Icon name="document" />Document #{task.source_document_id}</button> : <span className="task-list__source">{task.created_by.toUpperCase()}</span>}
                   <div className="task-list-status-cell">
                     <TaskStatusDropdown
                       status={task.status}
@@ -1178,6 +1246,8 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
           </section>
         </div>
       )}
+
+      {sourceTask && <TaskSourceViewer task={sourceTask} onClose={() => setSourceTask(null)} />}
 
       {taskToDelete && (
         <div className="project-dialog-layer">

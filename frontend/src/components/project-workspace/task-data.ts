@@ -35,18 +35,18 @@ export function taskPriorityLabel(priority: TaskPriority): string {
   return priority[0].toUpperCase() + priority.slice(1);
 }
 
-export function tasksForStatus(
-  tasks: readonly ProjectTask[],
+export function tasksForStatus<TaskT extends ProjectTask>(
+  tasks: readonly TaskT[],
   status: TaskStatus,
-): ProjectTask[] {
+): TaskT[] {
   return tasks.filter((task) => task.status === status);
 }
 
-export function moveTask(
-  tasks: readonly ProjectTask[],
+export function moveTask<TaskT extends ProjectTask>(
+  tasks: readonly TaskT[],
   taskId: number,
   status: TaskStatus,
-): ProjectTask[] {
+): TaskT[] {
   return tasks.map((task) => task.id === taskId ? { ...task, status } : task);
 }
 

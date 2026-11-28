@@ -7,6 +7,7 @@ import { ProjectCard } from "@/components/projects/project-card";
 import type { ProjectFilter, ProjectItem, ProjectStatus } from "@/components/projects/project-data";
 import { ProjectModal, type ProjectInput } from "@/components/projects/project-modal";
 import { Icon } from "@/components/ui/icon";
+import { VersionConflictError } from "@/services/api-client";
 import {
   createProject,
   deleteProject as deleteProjectRequest,
@@ -15,6 +16,7 @@ import {
   ProjectsApiError,
   updateProject,
   type ProjectListOptions,
+  type ProjectRecord,
 } from "@/services/projects-api";
 
 const PAGE_SIZE = 24;
@@ -44,11 +46,11 @@ export function ProjectsView() {
   const sortOrder = searchParams.get("order") === "asc" ? "asc" : "desc";
   const offset = positiveOffset(searchParams.get("offset"));
 
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [queryInput, setQueryInput] = useState(query);
-  const [editor, setEditor] = useState<{ project?: ProjectItem } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<ProjectItem | null>(null);
+  const [editor, setEditor] = useState<{ project?: ProjectRecord; idempotencyKey: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ProjectRecord | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -56,6 +58,7 @@ export function ProjectsView() {
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   const noticeTimer = useRef<number | undefined>(undefined);
+  const archiveKeys = useRef(new Map<number, string>());
 
   const replaceParams = useCallback((changes: Readonly<Record<string, string | null>>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -125,7 +128,7 @@ export function ProjectsView() {
   async function openEditor(project: ProjectItem) {
     setPageError("");
     try {
-      setEditor({ project: await getProject(project.id) });
+      setEditor({ project: await getProject(project.id), idempotencyKey: crypto.randomUUID() });
       setFormError("");
     } catch (error) {
       setPageError(messageFor(error));
@@ -138,12 +141,24 @@ export function ProjectsView() {
     try {
       const wasEditing = Boolean(editor?.project);
       const saved = editor?.project
-        ? await updateProject(editor.project.id, input)
-        : await createProject(input);
+        ? await updateProject(editor.project.id, input, editor.project.version, editor.idempotencyKey)
+        : await createProject(input, editor?.idempotencyKey ?? crypto.randomUUID());
       setEditor(null);
       showNotice(`${saved.name} was ${wasEditing ? "updated" : "created"}.`);
       await loadProjects();
     } catch (error) {
+      if (error instanceof VersionConflictError && editor?.project) {
+        try {
+          const latest = await getProject(editor.project.id);
+          setEditor({ project: latest, idempotencyKey: crypto.randomUUID() });
+          setFormError("This project changed elsewhere. Your draft is still here; review it against the latest record and save again.");
+          await loadProjects();
+          return;
+        } catch (refreshError) {
+          setFormError(messageFor(refreshError));
+          return;
+        }
+      }
       setFormError(messageFor(error));
     } finally {
       setSaving(false);
@@ -155,14 +170,24 @@ export function ProjectsView() {
     const target = deleteTarget;
     setDeletingId(target.id);
     setPageError("");
+    const idempotencyKey = archiveKeys.current.get(target.id) ?? crypto.randomUUID();
+    archiveKeys.current.set(target.id, idempotencyKey);
     try {
-      await deleteProjectRequest(target.id);
+      await deleteProjectRequest(target.id, target.version, idempotencyKey);
+      archiveKeys.current.delete(target.id);
       setDeleteTarget(null);
       setDeletingId(null);
       showNotice(`${target.name} was dismissed.`);
       await loadProjects();
     } catch (error) {
       setDeletingId(null);
+      if (error instanceof VersionConflictError) {
+        archiveKeys.current.delete(target.id);
+        setDeleteTarget(null);
+        setPageError("This project changed elsewhere, so it was not archived. The latest record has been loaded; review it and try again.");
+        await loadProjects();
+        return;
+      }
       setPageError(messageFor(error));
     }
   }
@@ -174,7 +199,7 @@ export function ProjectsView() {
     <main className="projects-page" id="main-content">
       <section className="projects-heading dashboard-enter">
         <div><span className="eyebrow">Portfolio</span><h1>Projects</h1><p>Keep every initiative, source document, and team handoff moving in one place.</p></div>
-        <button className="projects-create" type="button" onClick={() => { setEditor({}); setFormError(""); }}><span>+</span> Create new project</button>
+        <button className="projects-create" type="button" onClick={() => { setEditor({ idempotencyKey: crypto.randomUUID() }); setFormError(""); }}><span>+</span> Create new project</button>
       </section>
       <section className="projects-summary" aria-label="Project summary">
         <article><span>Matching projects</span><strong>{total.toString().padStart(2, "0")}</strong><small>Across this workspace</small></article>

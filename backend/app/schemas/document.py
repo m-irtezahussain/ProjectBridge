@@ -18,6 +18,22 @@ class InitiateDocumentUploadInput(BaseModel):
     project_id: int | None = Field(default=None, gt=0)
 
 
+class InitiateDocumentUploadRequest(InitiateDocumentUploadInput):
+    idempotency_key: str = Field(strict=True, min_length=1, max_length=255)
+
+    @field_validator("idempotency_key")
+    @classmethod
+    def validate_idempotency_key(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("idempotency_key must not be blank")
+        return value
+
+    def document_data(self) -> InitiateDocumentUploadInput:
+        return InitiateDocumentUploadInput.model_validate(
+            self.model_dump(exclude={"idempotency_key"})
+        )
+
+
 class FinalizeDocumentUploadInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

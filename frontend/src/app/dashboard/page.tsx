@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
-import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 
-import { ActivityFeed } from "@/components/dashboard/activity-feed";
 import { DashboardFrame } from "@/components/dashboard/dashboard-frame";
-import { DeadlineList } from "@/components/dashboard/deadline-list";
-import { MetricCard } from "@/components/dashboard/metric-card";
-import { ProjectHealth } from "@/components/dashboard/project-health";
-import { TaskOverview } from "@/components/dashboard/task-overview";
-import { dashboardMetrics } from "@/data/dashboard";
+import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { getSessionStatus } from "@/services/server-auth";
 
 export const metadata: Metadata = {
@@ -27,13 +21,5 @@ export default async function DashboardPage() {
 
   const firstName = session.full_name?.split(" ")[0] ?? "there";
 
-  return <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""}>
-    <main className="dashboard-content" id="main-content">
-      <section className="dashboard-metrics" aria-label="Workspace metrics">
-        {dashboardMetrics.map((metric, index) => <MetricCard metric={metric} index={index + 1} key={metric.label} />)}
-      </section>
-      <div className="dashboard-grid dashboard-grid--primary"><ProjectHealth /><TaskOverview /></div>
-      <div className="dashboard-grid dashboard-grid--secondary"><ActivityFeed /><DeadlineList /></div>
-    </main>
-  </DashboardFrame>;
+  return <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""}><DashboardView firstName={firstName} /></DashboardFrame>;
 }

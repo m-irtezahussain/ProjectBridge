@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from httpx import ASGITransport, AsyncClient
 
 from app.core.services.mcp_auth import AuthenticatedPrincipal
+from app.core.services.mcp_mutations import MCPMutationResult, MutationVersionConflictError
 from app.db import get_session
 from app.deps import get_project_manager, get_web_principal
 from app.main import create_app
@@ -29,34 +30,38 @@ class FakeProjectManager:
         self.list_options = options
         return [self.project], 1
 
-    async def get_project(
-        self, _session: object, _token: str | None, _project_id: int
+    async def get_project_for_principal(
+        self, _session: object, _principal: object, _project_id: int
     ) -> Project:
         return self.project
 
-    async def create_project(
-        self, _session: object, _token: str | None, data: object
-    ) -> Project:
+    async def create_project_for_principal(
+        self, _session: object, _principal: object, data: object, _key: str
+    ) -> MCPMutationResult[Project]:
         self.project.name = data.name  # type: ignore[attr-defined]
         self.project.description = data.description  # type: ignore[attr-defined]
         self.project.status = data.status  # type: ignore[attr-defined]
-        return self.project
+        return MCPMutationResult(self.project, False)
 
-    async def update_project(
-        self, _session: object, _token: str | None, _project_id: int, data: object
-    ) -> Project:
+    async def update_project_for_principal(
+        self,
+        _session: object,
+        _principal: object,
+        _project_id: int,
+        data: object,
+        _expected_version: int,
+        _key: str,
+    ) -> MCPMutationResult[Project]:
         if data.name is not None:  # type: ignore[attr-defined]
             self.project.name = data.name  # type: ignore[attr-defined]
         if data.status is not None:  # type: ignore[attr-defined]
             self.project.status = data.status  # type: ignore[attr-defined]
         if "description" in data.model_fields_set:  # type: ignore[attr-defined]
             self.project.description = data.description  # type: ignore[attr-defined]
-        return self.project
+        return MCPMutationResult(self.project, False)
 
-    async def dismiss_project(
-        self, _session: object, _token: str | None, _project_id: int
-    ) -> None:
-        return None
+    async def archive_project_for_principal(self, *_args: object) -> bool:
+        return False
 
 
 async def fake_session() -> AsyncIterator[object]:
@@ -82,13 +87,22 @@ async def test_projects_crud_contract_and_validation() -> None:
                 "name": "  Launch   Site ",
                 "description": "  Coordinate   the public launch. ",
                 "status": "Active",
+                "idempotency_key": "create-project",
             },
         )
         updated = await client.patch(
             "/api/v1/projects/4",
-            json={"status": "Completed"},
+            json={
+                "status": "Completed",
+                "expected_version": 1,
+                "idempotency_key": "update-project",
+            },
         )
-        dismissed = await client.delete("/api/v1/projects/4")
+        dismissed = await client.request(
+            "DELETE",
+            "/api/v1/projects/4",
+            json={"expected_version": 1, "idempotency_key": "archive-project"},
+        )
         invalid = await client.post(
             "/api/v1/projects",
             json={"name": "A", "status": "Paused", "business_id": 999},
@@ -107,11 +121,43 @@ async def test_projects_crud_contract_and_validation() -> None:
         "descending": False,
     }
     assert created.status_code == 201
-    assert created.json()["name"] == "Launch Site"
-    assert created.json()["description"] == "Coordinate the public launch."
-    assert created.json()["status"] == "Active"
+    assert created.json()["project"]["name"] == "Launch Site"
+    assert created.json()["project"]["description"] == "Coordinate the public launch."
+    assert created.json()["project"]["status"] == "Active"
     assert updated.status_code == 200
-    assert updated.json()["status"] == "Completed"
-    assert dismissed.status_code == 204
-    assert dismissed.content == b""
+    assert updated.json()["project"]["status"] == "Completed"
+    assert dismissed.status_code == 200
+    assert dismissed.json()["archived"] is True
     assert invalid.status_code == 422
+
+
+async def test_project_update_returns_structured_version_conflict() -> None:
+    class ConflictingProjectManager(FakeProjectManager):
+        async def update_project_for_principal(self, *_args: object) -> MCPMutationResult[Project]:
+            raise MutationVersionConflictError("stale", current_version=4)
+
+    app = create_app()
+    app.dependency_overrides[get_session] = fake_session
+    app.dependency_overrides[get_project_manager] = ConflictingProjectManager
+    app.dependency_overrides[get_web_principal] = lambda: WEB_PRINCIPAL
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.patch(
+            "/api/v1/projects/4",
+            json={
+                "status": "Active",
+                "expected_version": 3,
+                "idempotency_key": "update-conflict",
+            },
+        )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == {
+        "code": "conflict",
+        "message": (
+            "This project changed elsewhere. Reload the latest version before saving again."
+        ),
+        "current_version": 4,
+    }

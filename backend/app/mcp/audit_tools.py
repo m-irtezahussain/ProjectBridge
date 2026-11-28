@@ -39,6 +39,7 @@ def register_audit_tools(
                     action=input.action,
                     outcome=input.outcome,
                     target_type=input.target_type,
+                    target_id=input.target_id,
                     actor_user_id=input.actor_user_id,
                     occurred_from=input.occurred_from,
                     occurred_to=input.occurred_to,

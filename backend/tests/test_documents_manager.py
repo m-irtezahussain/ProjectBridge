@@ -288,6 +288,28 @@ async def initiate_png(
     return document
 
 
+async def test_initiate_upload_replays_same_document_for_same_key() -> None:
+    manager, documents, _storage, _audit = make_manager()
+    session = AsyncMock()
+    data = InitiateDocumentUploadInput(
+        filename="source.png",
+        mime_type="image/png",
+        size_bytes=len(png_bytes()),
+        project_id=3,
+    )
+
+    first, _first_target = await manager.initiate_upload(
+        session, principal(), data, "upload-once"
+    )
+    replay, replay_target = await manager.initiate_upload(
+        session, principal(), data, "upload-once"
+    )
+
+    assert replay.id == first.id
+    assert replay_target.fields["key"] == first.quarantine_key
+    assert list(documents.items) == [first.id]
+
+
 async def test_finalize_promotes_by_tenant_hash_and_handles_duplicates() -> None:
     manager, _documents, storage, audit = make_manager()
     session = AsyncMock()

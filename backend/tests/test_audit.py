@@ -25,14 +25,16 @@ class FakeAuditRepository:
     def __init__(self) -> None:
         self.events: list[AuditEvent] = []
         self.queried_business_id: int | None = None
+        self.filters: dict[str, object] = {}
 
     def add(self, _session: object, event: AuditEvent) -> None:
         self.events.append(event)
 
     async def list_page(
-        self, _session: object, business_id: int, **_filters: object
+        self, _session: object, business_id: int, **filters: object
     ) -> tuple[list[AuditEvent], int]:
         self.queried_business_id = business_id
+        self.filters = filters
         return self.events, len(self.events)
 
 
@@ -106,6 +108,7 @@ async def test_audit_queries_are_scoped_to_the_authorized_business() -> None:
         "action": None,
         "outcome": None,
         "target_type": None,
+        "target_id": 42,
         "actor_user_id": None,
         "occurred_from": None,
         "occurred_to": None,
@@ -115,6 +118,7 @@ async def test_audit_queries_are_scoped_to_the_authorized_business() -> None:
 
     await manager.list_for_rest(AsyncMock(), "valid", **filters)
     assert repository.queried_business_id == 11
+    assert repository.filters["target_id"] == 42
 
     principal = MCPPrincipal(
         user_id=7,
@@ -186,6 +190,30 @@ async def test_rest_audit_query_returns_compact_events() -> None:
     assert response.status_code == 200
     assert response.json()["items"][0]["action"] == "project.create"
     assert response.json()["items"][0]["business_id"] == 11
+
+
+async def test_rest_audit_query_rejects_an_inverted_date_range() -> None:
+    app = create_app()
+    app.dependency_overrides[get_session] = fake_session
+    app.dependency_overrides[get_audit_manager] = FakeAuditManager
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+        cookies={"projectbridge_access": "valid"},
+    ) as client:
+        response = await client.get(
+            "/api/v1/audit-events",
+            params={
+                "occurred_from": "2026-11-29T00:00:00Z",
+                "occurred_to": "2026-11-28T00:00:00Z",
+            },
+        )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "occurred_from must be earlier than or equal to occurred_to"
+    )
 
 
 async def test_mcp_audit_query_requires_dedicated_scope(

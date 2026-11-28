@@ -21,7 +21,9 @@ class IdempotencyInProgressError(ValueError):
 
 
 class MutationVersionConflictError(ValueError):
-    pass
+    def __init__(self, message: str, *, current_version: int | None = None) -> None:
+        super().__init__(message)
+        self.current_version = current_version
 
 
 @dataclass(frozen=True)

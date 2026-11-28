@@ -24,7 +24,7 @@ from app.schemas.document import (
     DocumentListResult,
     DocumentSummary,
     FinalizeDocumentUploadResult,
-    InitiateDocumentUploadInput,
+    InitiateDocumentUploadRequest,
     InitiateDocumentUploadResult,
     UploadTarget,
 )
@@ -34,6 +34,26 @@ DocumentId = Annotated[int, Path(gt=0)]
 
 
 def _raise_http_error(error: Exception) -> None:
+    if isinstance(error, MutationVersionConflictError):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "conflict",
+                "message": "This document changed elsewhere. Reload before trying again.",
+                "current_version": error.current_version,
+            },
+        ) from error
+    if isinstance(error, IdempotencyInProgressError):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "request_in_progress", "message": str(error), "retryable": True},
+            headers={"Retry-After": "1"},
+        ) from error
+    if isinstance(error, IdempotencyConflictError):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "idempotency_key_reused", "message": str(error)},
+        ) from error
     if isinstance(error, (DocumentNotFoundError, ProjectNotFoundError)):
         code = status.HTTP_404_NOT_FOUND
     elif isinstance(error, BusinessRequiredError):
@@ -42,9 +62,6 @@ def _raise_http_error(error: Exception) -> None:
         error,
         (
             DocumentStateConflictError,
-            IdempotencyConflictError,
-            IdempotencyInProgressError,
-            MutationVersionConflictError,
         ),
     ):
         code = status.HTTP_409_CONFLICT
@@ -63,13 +80,15 @@ def _raise_http_error(error: Exception) -> None:
     status_code=status.HTTP_201_CREATED,
 )
 async def initiate_upload(
-    data: InitiateDocumentUploadInput,
+    data: InitiateDocumentUploadRequest,
     session: SessionDep,
     principal: WebPrincipalDep,
     manager: DocumentManagerDep,
 ) -> InitiateDocumentUploadResult:
     try:
-        document, upload = await manager.initiate_upload(session, principal, data)
+        document, upload = await manager.initiate_upload(
+            session, principal, data.document_data(), data.idempotency_key
+        )
     except Exception as error:
         _raise_http_error(error)
     return InitiateDocumentUploadResult(
