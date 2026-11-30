@@ -12,6 +12,21 @@ class AuditRepository:
     def add(self, session: AsyncSession, event: AuditEvent) -> None:
         session.add(event)
 
+    async def list_recent_notifications(
+        self, session: AsyncSession, business_id: int, *, limit: int
+    ) -> list[AuditEvent]:
+        return list(
+            await session.scalars(
+                select(AuditEvent)
+                .where(
+                    AuditEvent.business_id == business_id,
+                    AuditEvent.action != "audit.query",
+                )
+                .order_by(AuditEvent.id.desc())
+                .limit(limit)
+            )
+        )
+
     async def list_page(
         self,
         session: AsyncSession,

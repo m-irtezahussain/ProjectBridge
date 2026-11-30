@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { ActivityFeed } from "@/components/dashboard/activity-feed";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { ProjectHealth } from "@/components/dashboard/project-health";
 import { RecentTaskList } from "@/components/dashboard/recent-task-list";
 import { TaskOverview } from "@/components/dashboard/task-overview";
 import { Icon } from "@/components/ui/icon";
+import { PermissionDeniedState } from "@/components/ui/route-state";
 import type { DashboardMetric } from "@/data/dashboard";
+import { useServerState } from "@/hooks/use-server-state";
+import { hasApiStatus } from "@/services/api-client";
 import { getDashboardSummary, type DashboardSummary } from "@/services/dashboard-api";
 
 function percentage(part: number, total: number): string {
@@ -26,34 +27,16 @@ function metricsFor(summary: DashboardSummary): readonly DashboardMetric[] {
 }
 
 export function DashboardView({ firstName }: Readonly<{ firstName: string }>) {
-  const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [reload, setReload] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    void getDashboardSummary()
-      .then((result) => { if (active) setSummary(result); })
-      .catch((loadError: unknown) => {
-        if (active) setError(loadError instanceof Error ? loadError.message : "The dashboard could not be loaded.");
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [reload]);
-
-  function retry() {
-    setLoading(true);
-    setError("");
-    setReload((value) => value + 1);
-  }
+  const { data: summary, error, loading, reload } = useServerState<DashboardSummary>(getDashboardSummary);
+  const permissionDenied = hasApiStatus(error, 403);
 
   if (loading) {
     return <main className="dashboard-content dashboard-real-loading" id="main-content" aria-label="Loading workspace dashboard"><header /><section><i /><i /><i /><i /></section><article /><article /></main>;
   }
 
   if (!summary) {
-    return <main className="dashboard-content" id="main-content"><section className="projects-error dashboard-data-error" role="alert"><Icon name="layers" /><div><strong>Dashboard unavailable</strong><p>{error || "Workspace data could not be loaded."}</p></div><button type="button" onClick={retry}>Try again</button></section></main>;
+    if (permissionDenied) return <PermissionDeniedState module="Dashboard" />;
+    return <main className="dashboard-content" id="main-content"><section className="projects-error dashboard-data-error" role="alert"><Icon name="layers" /><div><strong>Dashboard unavailable</strong><p>{error instanceof Error ? error.message : "Workspace data could not be loaded."}</p></div><button type="button" onClick={reload}>Try again</button></section></main>;
   }
 
   return (

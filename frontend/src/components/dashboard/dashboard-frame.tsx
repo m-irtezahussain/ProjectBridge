@@ -5,32 +5,42 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { LogoutButton } from "@/components/auth/logout-button";
+import { NotificationsMenu } from "@/components/dashboard/notifications-menu";
 import { Brand } from "@/components/landing/brand";
 import { Icon } from "@/components/ui/icon";
+import { AuthProvider, useAuth } from "@/contexts/auth-context";
+import { BusinessProvider, useBusiness } from "@/contexts/business-context";
 import { dashboardNav, dashboardUtilityNav } from "@/data/dashboard";
 
 type DashboardFrameProps = Readonly<{
   children: ReactNode;
   userName: string;
   userEmail: string;
+  workspaceName?: string;
 }>;
 
 function initialsFor(name: string): string {
   return name.split(" ").filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 }
 
-export function DashboardFrame({ children, userName, userEmail }: DashboardFrameProps) {
+export function DashboardFrame({ children, userName, userEmail, workspaceName = "Workspace" }: DashboardFrameProps) {
+  return <AuthProvider identity={{ fullName: userName, email: userEmail }}><BusinessProvider name={workspaceName}><DashboardFrameContent>{children}</DashboardFrameContent></BusinessProvider></AuthProvider>;
+}
+
+function DashboardFrameContent({ children }: Readonly<{ children: ReactNode }>) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const pathname = usePathname();
+  const { identity } = useAuth();
+  const business = useBusiness();
 
   return (
     <div className={`dashboard-app${sidebarOpen ? " sidebar-open" : ""}`}>
       <button className="dashboard-scrim" type="button" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />
       <aside className="dashboard-sidebar" id="dashboard-navigation">
         <div className="dashboard-sidebar__brand"><Brand /></div>
-        <button className="workspace-switcher" type="button" title="Workspace switching will be available soon">
-          <span>PB</span><span><strong>ProjectBridge</strong><small>Demo workspace</small></span><Icon name="chevron" />
-        </button>
+        <Link className="workspace-switcher" href="/settings#workspace" title="Open workspace settings">
+          <span>{initialsFor(business.name)}</span><span><strong>{business.name}</strong><small>{business.isSingleWorkspace ? "Single workspace" : "Workspace"}</small></span><Icon name="chevron" />
+        </Link>
         <nav className="dashboard-nav" aria-label="Workspace navigation">
           <small>Workspace</small>
           {dashboardNav.map((item) => (
@@ -53,8 +63,8 @@ export function DashboardFrame({ children, userName, userEmail }: DashboardFrame
           ))}
         </nav>
         <div className="sidebar-profile">
-          <span>{initialsFor(userName)}</span>
-          <div><strong>{userName}</strong><small>{userEmail}</small></div>
+          <span>{initialsFor(identity.fullName)}</span>
+          <div><strong>{identity.fullName}</strong><small>{identity.email}</small></div>
           <LogoutButton />
         </div>
       </aside>
@@ -70,7 +80,7 @@ export function DashboardFrame({ children, userName, userEmail }: DashboardFrame
           ><i /><i /><i /></button>
           <label className="dashboard-search"><Icon name="search" /><input type="search" placeholder="Search projects, tasks, documents…" aria-label="Search workspace" /><kbd>⌘ K</kbd></label>
           <div className="dashboard-topbar__actions">
-            <button className="dashboard-notification" type="button" aria-label="Notifications" title="No new notifications"><Icon name="document" /><i /></button>
+            <NotificationsMenu />
             <Link className="dashboard-create" href="/projects"><span>+</span> New project</Link>
           </div>
         </header>

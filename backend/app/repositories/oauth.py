@@ -36,6 +36,27 @@ class OAuthRepository:
     ) -> OAuthGrant | None:
         return await session.get(OAuthGrant, grant_id)
 
+    async def list_grants_for_user(
+        self, session: AsyncSession, user_id: int
+    ) -> list[tuple[OAuthGrant, OAuthClient]]:
+        rows = await session.execute(
+            select(OAuthGrant, OAuthClient)
+            .join(OAuthClient, OAuthGrant.client_id == OAuthClient.client_id)
+            .where(OAuthGrant.user_id == user_id)
+            .order_by(OAuthGrant.created_at.desc(), OAuthGrant.id.desc())
+        )
+        return [(grant, client) for grant, client in rows]
+
+    async def get_grant_for_user(
+        self, session: AsyncSession, grant_id: str, user_id: int
+    ) -> OAuthGrant | None:
+        return await session.scalar(
+            select(OAuthGrant).where(
+                OAuthGrant.id == grant_id,
+                OAuthGrant.user_id == user_id,
+            )
+        )
+
     async def get_refresh_for_update(
         self, session: AsyncSession, token_hash: str
     ) -> OAuthRefreshToken | None:

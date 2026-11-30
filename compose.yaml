@@ -13,6 +13,12 @@ x-backend-environment: &backend-environment
   APP_MCP_ALLOWED_HOSTS: '${APP_MCP_ALLOWED_HOSTS:-["localhost","localhost:*","127.0.0.1","127.0.0.1:*"]}'
   APP_MCP_ALLOWED_ORIGINS: '${APP_MCP_ALLOWED_ORIGINS:-["http://localhost:3000"]}'
   APP_WEB_URL: ${APP_WEB_URL:-http://localhost:3000}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+  SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
   APP_MCP_ISSUER: ${APP_MCP_ISSUER:-http://localhost:8000}
   APP_MCP_RESOURCE: ${APP_MCP_RESOURCE:-http://localhost:8000/mcp/}
   APP_MCP_JWT_SECRET: ${APP_MCP_JWT_SECRET:-projectbridge-mcp-development-secret-change-before-production}

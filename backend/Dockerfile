@@ -17,7 +17,7 @@ CMD ["uv", "run", "fastapi", "dev", "app/main.py", "--host", "0.0.0.0", "--port"
 
 FROM base AS ocr-worker
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y libgl1 libglib2.0-0 \
+    && apt-get install --no-install-recommends -y libgl1 libglib2.0-0 libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
     && uv sync --frozen --extra ocr --no-dev \
     && addgroup --system app \

@@ -3,20 +3,13 @@
 import { useRef, useState, type FormEvent } from "react";
 
 import { Icon } from "@/components/ui/icon";
+import { useDocumentUpload, type UploadPhase } from "@/hooks/use-document-upload";
 import type { ProjectRecord } from "@/services/projects-api";
-import {
-  finalizeDocumentUpload,
-  initiateDocumentUpload,
-  type DocumentSummary,
-  uploadDocumentFile,
-} from "@/services/documents-api";
+import type { DocumentSummary } from "@/services/documents-api";
 import {
   ACCEPTED_DOCUMENT_TYPES,
   formatBytes,
-  validateDocumentFile,
 } from "./document-data";
-
-type UploadPhase = "ready" | "initiating" | "uploading" | "finalizing";
 
 type UploadDialogProps = Readonly<{
   projects: readonly ProjectRecord[];
@@ -33,43 +26,13 @@ const phaseCopy: Record<UploadPhase, string> = {
 
 export function UploadDialog({ projects, onClose, onUploaded }: UploadDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const idempotencyKeyRef = useRef(crypto.randomUUID());
-  const [file, setFile] = useState<File | null>(null);
   const [projectId, setProjectId] = useState<number | "">("");
-  const [phase, setPhase] = useState<UploadPhase>("ready");
-  const [error, setError] = useState("");
-  const busy = phase !== "ready";
-
-  function selectFile(nextFile: File | undefined) {
-    if (!nextFile) return;
-    const validationError = validateDocumentFile(nextFile);
-    setError(validationError ?? "");
-    setFile(validationError ? null : nextFile);
-    if (!validationError) idempotencyKeyRef.current = crypto.randomUUID();
-  }
+  const uploadManager = useDocumentUpload(onUploaded);
+  const { busy, error, file, phase, selectFile } = uploadManager;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || busy) return;
-    setError("");
-    try {
-      setPhase("initiating");
-      const target = await initiateDocumentUpload({
-        filename: file.name,
-        mime_type: file.type as "application/pdf" | "image/jpeg" | "image/png",
-        size_bytes: file.size,
-        project_id: projectId || null,
-        idempotency_key: idempotencyKeyRef.current,
-      });
-      setPhase("uploading");
-      await uploadDocumentFile(target.upload, file);
-      setPhase("finalizing");
-      const finalized = await finalizeDocumentUpload(target.document.id);
-      onUploaded(finalized.document);
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "The document could not be uploaded.");
-      setPhase("ready");
-    }
+    await uploadManager.upload(projectId || null);
   }
 
   const progress = { ready: 0, initiating: 18, uploading: 55, finalizing: 86 }[phase];

@@ -16,7 +16,7 @@ export default async function AuditPage() {
   if (!session.has_business) redirect("/business/register");
 
   return (
-    <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""}>
+    <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""} workspaceName={session.business_name ?? "Workspace"}>
       <AuditView />
     </DashboardFrame>
   );

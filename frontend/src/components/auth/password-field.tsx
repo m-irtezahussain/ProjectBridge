@@ -6,10 +6,11 @@ type PasswordFieldProps = Readonly<{
   autoComplete: "current-password" | "new-password";
   id: string;
   label: string;
+  name?: string;
   onChange?: (value: string) => void;
 }>;
 
-export function PasswordField({ autoComplete, id, label, onChange }: PasswordFieldProps) {
+export function PasswordField({ autoComplete, id, label, name = "password", onChange }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
 
   return (
@@ -28,7 +29,7 @@ export function PasswordField({ autoComplete, id, label, onChange }: PasswordFie
       </div>
       <input
         id={id}
-        name="password"
+        name={name}
         type={visible ? "text" : "password"}
         autoComplete={autoComplete}
         minLength={8}

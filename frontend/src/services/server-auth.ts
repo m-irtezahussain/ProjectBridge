@@ -30,6 +30,7 @@ export async function getSessionStatus(): Promise<SessionStatus> {
       has_business: false,
       full_name: null,
       email: null,
+      business_name: null,
       next: "/login",
     };
   }

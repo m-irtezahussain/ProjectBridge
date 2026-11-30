@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
 import { Icon } from "@/components/ui/icon";
-import { VersionConflictError } from "@/services/api-client";
+import { PermissionDeniedNotice } from "@/components/ui/route-state";
+import { useIngestionPolling } from "@/hooks/use-ingestion-polling";
+import { hasApiStatus, VersionConflictError } from "@/services/api-client";
 import type { DocumentSummary } from "@/services/documents-api";
 import {
   confirmTaskCandidates,
@@ -45,6 +47,7 @@ export function IngestionPanel({ document, project }: IngestionPanelProps) {
   const [decisions, setDecisions] = useState<CandidateDecisions>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const loadCandidates = useCallback(async (runId: number) => {
@@ -77,17 +80,18 @@ export function IngestionPanel({ document, project }: IngestionPanelProps) {
             await loadCandidates(existing.id);
           }
         })
-        .catch((loadError: unknown) => { if (active) setError(messageFor(loadError)); })
+        .catch((loadError: unknown) => { if (active) { setPermissionDenied(hasApiStatus(loadError, 403)); setError(messageFor(loadError)); } })
         .finally(() => { if (active) setLoading(false); });
     }, 0);
     return () => { active = false; window.clearTimeout(timer); };
   }, [document.id, loadCandidates]);
 
-  useEffect(() => {
-    if (!run || !shouldPollIngestion(run.status)) return;
-    const timer = window.setInterval(() => void refreshRun(run.id).catch((pollError: unknown) => setError(messageFor(pollError))), 2500);
-    return () => window.clearInterval(timer);
-  }, [refreshRun, run]);
+  useIngestionPolling(
+    run?.id ?? null,
+    Boolean(run && shouldPollIngestion(run.status)),
+    refreshRun,
+    (pollError) => setError(messageFor(pollError)),
+  );
 
   const review = useMemo(
     () => candidateDecisionPayload(candidates, decisions),
@@ -98,6 +102,7 @@ export function IngestionPanel({ document, project }: IngestionPanelProps) {
 
   function runAction(action: () => Promise<IngestionRun>) {
     setError("");
+    setPermissionDenied(false);
     startTransition(async () => {
       try {
         const updated = await action();
@@ -105,6 +110,7 @@ export function IngestionPanel({ document, project }: IngestionPanelProps) {
         await refreshRun(updated.id);
       } catch (actionError) {
         if (actionError instanceof VersionConflictError && run) await refreshRun(run.id, true);
+        setPermissionDenied(hasApiStatus(actionError, 403));
         setError(messageFor(actionError));
       }
     });
@@ -144,9 +150,9 @@ export function IngestionPanel({ document, project }: IngestionPanelProps) {
     <section className="ingestion-panel" aria-labelledby="ingestion-title">
       <header className="ingestion-panel__heading"><div><small>Controlled automation</small><h2 id="ingestion-title">OCR ingestion</h2><p>Extract task proposals from the source. OCR text is untrusted and cannot create tasks until you review every candidate.</p></div>{run && <span className={`ingestion-run-status ingestion-run-status--${run.status}`}><i />{ingestionStatusLabel(run.status)}</span>}</header>
 
-      {error && <div className="ingestion-error" role="alert"><Icon name="document" /><span>{error}</span></div>}
+      {permissionDenied ? <PermissionDeniedNotice module="OCR ingestion" /> : error && <div className="ingestion-error" role="alert"><Icon name="document" /><span>{error}</span></div>}
 
-      {loading ? <div className="ingestion-loading"><i /><i /><i /><i /></div> : !run ? (
+      {!permissionDenied && (loading ? <div className="ingestion-loading"><i /><i /><i /><i /></div> : !run ? (
         <div className="ingestion-start"><div><Icon name="spark" /><span><strong>Ready to extract safely</strong><small>{project ? `Tasks will be linked to ${project.name}.` : "Link this source to a project before starting ingestion."}</small></span></div><button type="button" onClick={start} disabled={!sourceReady || !project || isPending}>{isPending ? "Starting…" : "Start ingestion"}</button></div>
       ) : (
         <>
@@ -159,7 +165,7 @@ export function IngestionPanel({ document, project }: IngestionPanelProps) {
 
           {run.status === "awaiting_confirmation" && candidates.length === 0 && <div className="ingestion-empty"><Icon name="check" /><div><strong>No task candidates found</strong><p>The source contained no explicitly marked TODO, TASK, or ACTION lines. Confirm the empty review to finish ingestion.</p></div><button type="button" onClick={confirm} disabled={isPending}>{isPending ? "Confirming…" : "Confirm empty review"}</button></div>}
         </>
-      )}
+      ))}
     </section>
   );
 }

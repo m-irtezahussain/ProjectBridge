@@ -7,6 +7,7 @@ import { confirmTaskCandidates } from "../src/services/ingestion-api";
 import { searchProjectKnowledge } from "../src/services/search-api";
 import { listProjectsPage } from "../src/services/projects-api";
 import { listTasksPage } from "../src/services/tasks-api";
+import { getSettings, revokeMCPGrant, updateAccountSettings } from "../src/services/settings-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -123,5 +124,22 @@ describe("shared domain API clients", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
       "http://localhost:8000/api/v1/audit-events?interface=mcp&target_type=project&target_id=42&actor_user_id=7&limit=20",
     );
+  });
+
+  it("loads account settings and revokes the selected MCP grant", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ account: { workspace_name: "Acme" }, grants: [], notifications: [] }))
+      .mockResolvedValueOnce(Response.json({ user_id: 7, full_name: "Maya Chen", email: "maya@example.com", workspace_id: 11, workspace_name: "Acme Studio" }))
+      .mockResolvedValueOnce(Response.json({ grant_id: "grant/1", revoked: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getSettings();
+    await updateAccountSettings({ full_name: "Maya Chen", workspace_name: "Acme Studio" });
+    await revokeMCPGrant("grant/1");
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("http://localhost:8000/api/v1/settings");
+    expect(fetchMock.mock.calls[1]?.[1]?.method).toBe("PATCH");
+    expect(String(fetchMock.mock.calls[2]?.[0])).toBe("http://localhost:8000/api/v1/settings/mcp-grants/grant%2F1");
+    expect(fetchMock.mock.calls[2]?.[1]?.method).toBe("DELETE");
   });
 });

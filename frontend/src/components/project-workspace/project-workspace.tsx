@@ -7,8 +7,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { flushSync } from "react-dom";
 
 import { Icon } from "@/components/ui/icon";
+import { PermissionDeniedState, RouteState } from "@/components/ui/route-state";
 import { TaskSourceViewer } from "@/components/project-workspace/task-source-viewer";
-import { VersionConflictError } from "@/services/api-client";
+import { ApiError, VersionConflictError } from "@/services/api-client";
 import {
   calendarCells,
   moveTask,
@@ -711,10 +712,12 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
   const offset = positiveOffset(searchParams.get("offset"));
   const [project, setProject] = useState<ProjectItem | null>(null);
   const [projectError, setProjectError] = useState("");
+  const [projectErrorStatus, setProjectErrorStatus] = useState<number | undefined>();
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [tasksTotal, setTasksTotal] = useState(0);
   const [tasksLoading, setTasksLoading] = useState(true);
   const [tasksError, setTasksError] = useState("");
+  const [tasksPermissionDenied, setTasksPermissionDenied] = useState(false);
   const [reloadVersion, setReloadVersion] = useState(0);
   const [queryInput, setQueryInput] = useState(query);
   const [draggingId, setDraggingId] = useState<number | null>(null);
@@ -752,6 +755,9 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
     async function loadWorkspace() {
       setTasksLoading(true);
       setTasksError("");
+      setTasksPermissionDenied(false);
+      setProjectError("");
+      setProjectErrorStatus(undefined);
       const options: TaskListOptions = {
         limit: TASK_PAGE_SIZE,
         offset,
@@ -766,7 +772,10 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
       ]);
       if (!active) return;
       if (projectResult.status === "fulfilled") setProject(projectResult.value);
-      else setProjectError(projectResult.reason instanceof Error ? projectResult.reason.message : "Project could not be loaded.");
+      else {
+        setProjectErrorStatus(projectResult.reason instanceof ApiError ? projectResult.reason.status : undefined);
+        setProjectError(projectResult.reason instanceof Error ? projectResult.reason.message : "Project could not be loaded.");
+      }
       if (tasksResult.status === "fulfilled") {
         setTasks([...tasksResult.value.items]);
         setTasksTotal(tasksResult.value.total);
@@ -775,7 +784,10 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
           replaceParams({ offset: String(lastOffset) });
         }
       }
-      else setTasksError(tasksResult.reason instanceof Error ? tasksResult.reason.message : "Tasks could not be loaded.");
+      else {
+        setTasksPermissionDenied(tasksResult.reason instanceof ApiError && tasksResult.reason.status === 403);
+        setTasksError(tasksResult.reason instanceof Error ? tasksResult.reason.message : "Tasks could not be loaded.");
+      }
       setTasksLoading(false);
     }
     void loadWorkspace();
@@ -995,6 +1007,8 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
   const monthLabel = calendarDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
   const today = new Date();
 
+  if (projectErrorStatus === 403 || tasksPermissionDenied) return <PermissionDeniedState module="Project tasks" href="/projects" />;
+  if (projectErrorStatus === 404) return <RouteState eyebrow="Project not found" title="This project is unavailable" description="It may have been archived, deleted, or belong to a different workspace." href="/projects" action="View all projects" icon="layers" />;
   if (projectError) {
     return <main className="project-workspace"><section className="workspace-failure" role="alert"><Icon name="layers" /><h1>Project unavailable</h1><p>{projectError}</p><Link href="/projects">Return to projects</Link></section></main>;
   }

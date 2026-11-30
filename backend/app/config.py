@@ -46,6 +46,14 @@ class Settings(BaseSettings):
     refresh_absolute_days: int = Field(
         default=30, ge=1, le=90, validation_alias="APP_REFRESH_ABSOLUTE_DAYS"
     )
+    smtp_host: str | None = Field(default=None, validation_alias="SMTP_HOST")
+    smtp_port: int = Field(default=587, ge=1, le=65535, validation_alias="SMTP_PORT")
+    smtp_username: str | None = Field(default=None, validation_alias="SMTP_USERNAME")
+    smtp_password: SecretStr | None = Field(default=None, validation_alias="SMTP_PASSWORD")
+    smtp_from_email: str | None = Field(
+        default=None, validation_alias="SMTP_FROM_EMAIL"
+    )
+    smtp_starttls: bool = Field(default=True, validation_alias="SMTP_STARTTLS")
 
     @model_validator(mode="after")
     def reject_development_secret_in_production(self) -> "Settings":
@@ -233,6 +241,10 @@ class Settings(BaseSettings):
         "chroma_cf_access_client_secret",
         "ollama_base_url",
         "ollama_embedding_model",
+        "smtp_host",
+        "smtp_username",
+        "smtp_password",
+        "smtp_from_email",
         mode="before",
     )
     @classmethod
@@ -301,6 +313,16 @@ class Settings(BaseSettings):
                 "RAG_CHUNK_OVERLAP_CHARACTERS must be smaller than "
                 "RAG_CHUNK_CHARACTERS"
             )
+        if (self.smtp_host is None) != (self.smtp_from_email is None):
+            raise ValueError("SMTP_HOST and SMTP_FROM_EMAIL must be configured together")
+        if (self.smtp_username is None) != (self.smtp_password is None):
+            raise ValueError("SMTP_USERNAME and SMTP_PASSWORD must be configured together")
+        if (
+            self.environment == "production"
+            and self.smtp_host is not None
+            and not self.smtp_starttls
+        ):
+            raise ValueError("SMTP_STARTTLS must be enabled in production")
         for field_name in ("chroma_base_url", "ollama_base_url"):
             value = getattr(self, field_name)
             if value is None:

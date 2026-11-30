@@ -11,7 +11,7 @@ from app.core.managers.auth import (
 )
 from app.core.services.refresh_tokens import RefreshTokenService
 from app.core.services.tokens import TokenService
-from app.models import Business, RefreshToken, User
+from app.models import Business, PasswordResetToken, RefreshToken, User
 from app.schemas import BusinessCreate, UserCreate
 
 
@@ -71,6 +71,35 @@ class FakeRefreshTokens:
         for token in self.items.values():
             if token.user_id == user_id and token.revoked_at is None:
                 token.revoked_at = revoked_at
+
+
+class FakePasswordResets:
+    def __init__(self) -> None:
+        self.items: dict[str, PasswordResetToken] = {}
+
+    async def invalidate_for_user(
+        self, _session: object, user_id: int, used_at: datetime
+    ) -> None:
+        for token in self.items.values():
+            if token.user_id == user_id and token.used_at is None:
+                token.used_at = used_at
+
+    def add(self, _session: object, token: PasswordResetToken) -> None:
+        self.items[token.token_hash] = token
+
+    async def get_for_update(
+        self, _session: object, token_hash: str
+    ) -> PasswordResetToken | None:
+        return self.items.get(token_hash)
+
+
+class FakeRecoveryDelivery:
+    def __init__(self) -> None:
+        self.reset_url: str | None = None
+
+    async def send_reset(self, _email: str, reset_url: str) -> bool:
+        self.reset_url = reset_url
+        return True
 
 
 def make_manager() -> tuple[AuthManager, FakeUsers, FakeRefreshTokens]:
@@ -230,3 +259,58 @@ async def test_logout_revokes_refresh_family_when_access_is_expired() -> None:
 
     assert users.items[1].access_token is None
     assert all(token.revoked_at is not None for token in refresh_tokens.items.values())
+
+
+async def test_password_reset_is_hashed_single_use_and_revokes_sessions() -> None:
+    users = FakeUsers()
+    businesses = FakeBusinesses(users)
+    refresh_tokens = FakeRefreshTokens()
+    password_resets = FakePasswordResets()
+    delivery = FakeRecoveryDelivery()
+    settings = Settings(
+        APP_ENV="test",
+        APP_WEB_URL="https://projectbridge.test",
+        APP_JWT_SECRET="test-secret-that-is-at-least-thirty-two-characters",
+    )
+    manager = AuthManager(
+        TokenService(settings),
+        RefreshTokenService(settings),
+        users,
+        businesses,
+        refresh_tokens,
+        password_resets=password_resets,  # type: ignore[arg-type]
+        recovery_delivery=delivery,
+        settings=settings,
+    )
+    session = AsyncMock()
+    session.add = MagicMock()
+    signup = await manager.signup(
+        session,
+        UserCreate(
+            full_name="Maya Chen",
+            email="maya@example.com",
+            password="a long memorable passphrase",
+        ),
+    )
+    await manager.register_business(
+        session,
+        BusinessCreate(name="Acme Studio"),
+        None,
+        signup.token,
+    )
+    login = await manager.login(
+        session, "maya@example.com", "a long memorable passphrase"
+    )
+    assert login.refresh_token is not None
+
+    await manager.request_password_reset(session, "maya@example.com")
+    assert delivery.reset_url is not None
+    raw_token = delivery.reset_url.split("token=", 1)[1]
+    assert raw_token not in password_resets.items
+
+    await manager.reset_password(session, raw_token, "an even newer secure passphrase")
+    assert users.items[1].access_token is None
+    assert all(token.revoked_at is not None for token in refresh_tokens.items.values())
+
+    with pytest.raises(AuthenticationError, match="Invalid or expired"):
+        await manager.reset_password(session, raw_token, "another secure passphrase")

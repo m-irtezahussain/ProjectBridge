@@ -10,10 +10,68 @@ from app.config import get_settings
 from app.core.managers.auth import AuthenticationError
 from app.core.services.rate_limits import RateLimitExceededError
 from app.deps import AuthManagerDep, AuthRateLimiterDep, SessionDep
-from app.schemas.auth import LoginRequest, NavigationResponse, SessionResponse
+from app.schemas.auth import (
+    LoginRequest,
+    NavigationResponse,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    SessionResponse,
+)
 from app.schemas.user import UserCreate
 
 router = APIRouter()
+
+
+@router.post("/password-reset/request", response_model=NavigationResponse)
+async def request_password_reset(
+    data: PasswordResetRequest,
+    request: Request,
+    session: SessionDep,
+    manager: AuthManagerDep,
+    limiter: AuthRateLimiterDep,
+) -> NavigationResponse:
+    try:
+        client = request.client.host if request.client else "unknown"
+        await limiter.consume(
+            session, bucket="password-reset-ip", identity=client, limit=20
+        )
+        await limiter.consume(
+            session, bucket="password-reset-email", identity=data.email, limit=5
+        )
+    except RateLimitExceededError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+        ) from exc
+    await manager.request_password_reset(session, data.email)
+    return NavigationResponse(
+        message="If an account exists, a password reset link has been sent.",
+        next="/login",
+    )
+
+
+@router.post("/password-reset/confirm", response_model=NavigationResponse)
+async def confirm_password_reset(
+    data: PasswordResetConfirm,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    manager: AuthManagerDep,
+    limiter: AuthRateLimiterDep,
+) -> NavigationResponse:
+    try:
+        client = request.client.host if request.client else "unknown"
+        await limiter.consume(
+            session, bucket="password-reset-confirm-ip", identity=client, limit=20
+        )
+        await manager.reset_password(session, data.token, data.new_password)
+    except RateLimitExceededError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+        ) from exc
+    except AuthenticationError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    _clear_cookies(response)
+    return NavigationResponse(message="Password updated", next="/login")
 
 
 def _set_cookie(response: Response, name: str, token: str) -> None:

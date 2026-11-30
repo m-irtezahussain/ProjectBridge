@@ -4,7 +4,8 @@ import { Fragment, useCallback, useEffect, useState, type FormEvent } from "reac
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { Icon } from "@/components/ui/icon";
-import { ApiError } from "@/services/api-client";
+import { PermissionDeniedState } from "@/components/ui/route-state";
+import { ApiError, hasApiStatus } from "@/services/api-client";
 import {
   listAuditEvents,
   type AuditEvent,
@@ -75,6 +76,7 @@ export function AuditView() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [draftAction, setDraftAction] = useState(action);
   const [draftTargetType, setDraftTargetType] = useState(targetType);
@@ -94,6 +96,7 @@ export function AuditView() {
   const loadEvents = useCallback(async () => {
     setLoading(true);
     setError("");
+    setPermissionDenied(false);
     const options: AuditEventListOptions = {
       limit: PAGE_SIZE,
       offset,
@@ -115,11 +118,12 @@ export function AuditView() {
         replaceParams({ offset: String(Math.floor((page.total - 1) / PAGE_SIZE) * PAGE_SIZE) });
       }
     } catch (loadError) {
+      setPermissionDenied(hasApiStatus(loadError, 403));
       setError(errorMessage(loadError));
     } finally {
       setLoading(false);
     }
-  }, [action, actorId, interfaceFilter, occurredFrom, occurredTo, offset, outcome, replaceParams, setError, setExpandedId, setItems, setLoading, setTotal, targetId, targetType]);
+  }, [action, actorId, interfaceFilter, occurredFrom, occurredTo, offset, outcome, replaceParams, setError, setExpandedId, setItems, setLoading, setPermissionDenied, setTotal, targetId, targetType]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadEvents(); }, 0);
@@ -159,6 +163,8 @@ export function AuditView() {
   const firstResult = total === 0 ? 0 : offset + 1;
   const lastResult = Math.min(offset + items.length, total);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  if (!loading && permissionDenied) return <PermissionDeniedState module="Audit log" />;
 
   return (
     <main className="audit-page" id="main-content">

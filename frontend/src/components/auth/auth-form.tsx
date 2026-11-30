@@ -78,7 +78,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       ) : (
         <div className="form-options">
           <label className="check-field"><input type="checkbox" name="remember" /><span /> Keep me signed in</label>
-          <button type="button" onClick={() => setNotice("Password recovery will be available when backend auth is connected.")}>Forgot password?</button>
+          <Link href="/forgot-password">Forgot password?</Link>
         </div>
       )}
       {isSignup && (

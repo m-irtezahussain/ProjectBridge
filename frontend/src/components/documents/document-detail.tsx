@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
+import { PermissionDeniedState, RouteState } from "@/components/ui/route-state";
 import { ApiError, VersionConflictError } from "@/services/api-client";
 import {
   archiveDocument,
@@ -33,6 +34,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [failureStatus, setFailureStatus] = useState<number | undefined>();
   const [archiving, setArchiving] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const archiveKey = useRef(crypto.randomUUID());
@@ -40,6 +42,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
     setError("");
+    setFailureStatus(undefined);
     try {
       const loaded = await getDocument(documentId);
       setDocument(loaded);
@@ -47,7 +50,10 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
       else setProject(null);
     } catch (loadError) {
       if (loadError instanceof ApiError && loadError.status === 401) router.push("/login");
-      else setError(loadError instanceof Error ? loadError.message : "The document could not be loaded.");
+      else {
+        setFailureStatus(loadError instanceof ApiError ? loadError.status : undefined);
+        setError(loadError instanceof Error ? loadError.message : "The document could not be loaded.");
+      }
     } finally {
       if (!quiet) setLoading(false);
     }
@@ -75,6 +81,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
       anchor.download = document.original_filename;
       anchor.click();
     } catch (downloadError) {
+      if (downloadError instanceof ApiError) setFailureStatus(downloadError.status);
       setError(downloadError instanceof Error ? downloadError.message : "The download could not be prepared.");
     } finally {
       setDownloading(false);
@@ -95,6 +102,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
         await load();
         setError("This document changed elsewhere, so it was not archived. The latest record is shown; review it and try again.");
       } else {
+        if (archiveError instanceof ApiError) setFailureStatus(archiveError.status);
         setError(archiveError instanceof Error ? archiveError.message : "The document could not be archived.");
       }
       setArchiving(false);
@@ -102,6 +110,8 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
   }
 
   if (loading) return <main className="document-detail document-detail--loading"><header /><section /><div><i /><i /><i /></div></main>;
+  if (failureStatus === 403) return <PermissionDeniedState module="Document" href="/documents" />;
+  if (failureStatus === 404) return <RouteState eyebrow="Document not found" title="This source is unavailable" description="It may have been archived, removed, or belong to a different workspace." href="/documents" action="View source library" icon="document" />;
   if (!document) return <main className="document-detail"><section className="documents-error" role="alert"><Icon name="document" /><div><strong>Document unavailable</strong><p>{error || "This source could not be found."}</p></div><button type="button" onClick={() => void load()}>Try again</button></section></main>;
 
   const canDownload = document.status === "available" || document.status === "duplicate";

@@ -1,50 +1,8 @@
 import type { NavigationResponse } from "@/types/auth";
-import { publicApiBaseUrl } from "./api-base";
+import { apiRequest } from "./api-client";
 
-type ApiErrorBody = Readonly<{ detail?: string | Array<{ msg?: string }> }>;
-
-async function request(
-  path: string,
-  payload?: Record<string, string>,
-  allowRefresh = true,
-): Promise<NavigationResponse> {
-  let response: Response;
-  try {
-    response = await fetch(`${publicApiBaseUrl()}${path}`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: payload === undefined ? undefined : JSON.stringify(payload),
-    });
-  } catch {
-    throw new Error(
-      "The API could not be reached. Check that the backend is running and reload the page.",
-    );
-  }
-  if (response.status === 401 && allowRefresh) {
-    let refreshResponse: Response;
-    try {
-      refreshResponse = await fetch(`${publicApiBaseUrl()}/api/v1/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-      });
-    } catch {
-      throw new Error(
-        "The API could not be reached. Check that the backend is running and reload the page.",
-      );
-    }
-    if (refreshResponse.ok) {
-      return request(path, payload, false);
-    }
-  }
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as ApiErrorBody;
-    const detail = Array.isArray(body.detail)
-      ? body.detail[0]?.msg
-      : body.detail;
-    throw new Error(detail ?? "We could not complete that request. Please try again.");
-  }
-  return (await response.json()) as NavigationResponse;
+function authRequest(path: string, payload?: Record<string, string>, refresh = false): Promise<NavigationResponse> {
+  return apiRequest<NavigationResponse>(path, { method: "POST", json: payload, refresh });
 }
 
 export function signup(input: {
@@ -52,20 +10,34 @@ export function signup(input: {
   email: string;
   password: string;
 }): Promise<NavigationResponse> {
-  return request("/api/v1/auth/signup", input, false);
+  return authRequest("/api/v1/auth/signup", input);
 }
 
 export function login(input: {
   email: string;
   password: string;
 }): Promise<NavigationResponse> {
-  return request("/api/v1/auth/login", input, false);
+  return authRequest("/api/v1/auth/login", input);
 }
 
 export function registerBusiness(name: string): Promise<NavigationResponse> {
-  return request("/api/v1/businesses/register", { name });
+  return authRequest("/api/v1/businesses/register", { name }, true);
 }
 
 export function logout(): Promise<NavigationResponse> {
-  return request("/api/v1/auth/logout");
+  return authRequest("/api/v1/auth/logout", undefined, true);
+}
+
+export function requestPasswordReset(email: string): Promise<NavigationResponse> {
+  return authRequest("/api/v1/auth/password-reset/request", { email });
+}
+
+export function confirmPasswordReset(
+  token: string,
+  newPassword: string,
+): Promise<NavigationResponse> {
+  return authRequest(
+    "/api/v1/auth/password-reset/confirm",
+    { token, new_password: newPassword },
+  );
 }

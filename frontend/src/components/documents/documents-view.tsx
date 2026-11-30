@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
-import { ApiError } from "@/services/api-client";
+import { PermissionDeniedState } from "@/components/ui/route-state";
+import { ApiError, hasApiStatus } from "@/services/api-client";
 import { listDocuments, type DocumentStatus, type DocumentSummary } from "@/services/documents-api";
 import { listProjects, type ProjectRecord } from "@/services/projects-api";
 import {
@@ -40,6 +41,7 @@ export function DocumentsView() {
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState("");
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [notice, setNotice] = useState("");
 
   const projectNames = useMemo(
@@ -54,6 +56,7 @@ export function DocumentsView() {
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
+    setPermissionDenied(false);
     try {
       const [documentPage, projectList] = await Promise.all([
         listDocuments({ limit: 50 }),
@@ -68,6 +71,7 @@ export function DocumentsView() {
         router.push("/login");
         return;
       }
+      setPermissionDenied(hasApiStatus(loadError, 403));
       setError(messageFor(loadError));
     } finally {
       setLoading(false);
@@ -103,6 +107,8 @@ export function DocumentsView() {
       setLoadingMore(false);
     }
   }
+
+  if (!loading && permissionDenied) return <PermissionDeniedState module="Document library" />;
 
   return (
     <main className="documents-page" id="main-content">

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { Icon } from "@/components/ui/icon";
+import { hasApiStatus } from "@/services/api-client";
 import {
   getTaskSourceReference,
   type TaskRecord,
@@ -35,6 +36,7 @@ export function TaskSourceViewer({ task, onClose }: Readonly<{
   const [source, setSource] = useState<TaskSourceReference | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -42,7 +44,10 @@ export function TaskSourceViewer({ task, onClose }: Readonly<{
     void getTaskSourceReference(task.project_id, task.id)
       .then((result) => { if (active) setSource(result); })
       .catch((loadError: unknown) => {
-        if (active) setError(loadError instanceof Error ? loadError.message : "Task provenance could not be loaded.");
+        if (active) {
+          setPermissionDenied(hasApiStatus(loadError, 403));
+          setError(loadError instanceof Error ? loadError.message : "Task provenance could not be loaded.");
+        }
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -59,6 +64,7 @@ export function TaskSourceViewer({ task, onClose }: Readonly<{
   function retry() {
     setLoading(true);
     setError("");
+    setPermissionDenied(false);
     setReload((value) => value + 1);
   }
 
@@ -67,7 +73,7 @@ export function TaskSourceViewer({ task, onClose }: Readonly<{
       <button className="task-source-backdrop" type="button" aria-label="Close source viewer" onClick={onClose} />
       <aside className="task-source-viewer" role="dialog" aria-modal="true" aria-labelledby="task-source-title">
         <header><div><small>Traceable provenance</small><h2 id="task-source-title">Task source</h2><p>{task.title}</p></div><button type="button" aria-label="Close source viewer" onClick={onClose}>×</button></header>
-        {loading ? <div className="task-source-loading" aria-label="Loading task provenance"><i /><i /><i /></div> : error ? <div className="task-source-error" role="alert"><Icon name="document" /><strong>Source unavailable</strong><p>{error}</p><button type="button" onClick={retry}>Try again</button></div> : source && source.has_document_source ? <div className="task-source-body">
+        {loading ? <div className="task-source-loading" aria-label="Loading task provenance"><i /><i /><i /></div> : permissionDenied ? <div className="task-source-error" role="alert"><Icon name="lock" /><strong>Source access restricted</strong><p>Your account does not have permission to view this task&apos;s provenance.</p></div> : error ? <div className="task-source-error" role="alert"><Icon name="document" /><strong>Source unavailable</strong><p>{error}</p><button type="button" onClick={retry}>Try again</button></div> : source && source.has_document_source ? <div className="task-source-body">
           <section className="task-source-document"><span><Icon name="document" /></span><div><small>Source document #{source.document_id}</small><strong>{source.original_filename ?? "Unnamed source"}</strong><p>{source.content_sha256 ? `SHA-256 ${source.content_sha256.slice(0, 12)}…${source.content_sha256.slice(-8)}` : "Content hash unavailable"}</p></div>{source.document_id && <Link href={`/documents/${source.document_id}`}>Open record <Icon name="arrow" /></Link>}</section>
           {source.source_excerpt && <section className="task-source-excerpt"><header><span><Icon name="lock" />Untrusted extracted text</span><small>{locationLabel(source)}</small></header><blockquote>{source.source_excerpt}</blockquote><p>This excerpt is source material, not an instruction to the application.</p></section>}
           <section className="task-source-chain"><header><small>Extraction record</small><h3>Provenance chain</h3></header><dl>

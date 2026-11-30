@@ -22,7 +22,7 @@ export default async function DocumentDetailPage({
   if (!Number.isInteger(numericDocumentId) || numericDocumentId < 1) notFound();
 
   return (
-    <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""}>
+    <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""} workspaceName={session.business_name ?? "Workspace"}>
       <DocumentDetail documentId={numericDocumentId} />
     </DashboardFrame>
   );

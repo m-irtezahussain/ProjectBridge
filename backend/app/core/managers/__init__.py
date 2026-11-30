@@ -8,6 +8,7 @@ from app.core.managers.oauth import OAuthManager
 from app.core.managers.projects import ProjectManager
 from app.core.managers.resources import ContextResourceManager
 from app.core.managers.search import SearchIndexingManager, SemanticSearchManager
+from app.core.managers.settings import SettingsManager
 from app.core.managers.tasks import TaskManager
 
 __all__ = [
@@ -22,5 +23,6 @@ __all__ = [
     "ContextResourceManager",
     "SearchIndexingManager",
     "SemanticSearchManager",
+    "SettingsManager",
     "TaskManager",
 ]

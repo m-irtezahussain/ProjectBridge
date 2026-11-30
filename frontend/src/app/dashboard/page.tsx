@@ -21,5 +21,5 @@ export default async function DashboardPage() {
 
   const firstName = session.full_name?.split(" ")[0] ?? "there";
 
-  return <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""}><DashboardView firstName={firstName} /></DashboardFrame>;
+  return <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""} workspaceName={session.business_name ?? "Workspace"}><DashboardView firstName={firstName} /></DashboardFrame>;
 }

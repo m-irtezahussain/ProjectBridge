@@ -17,6 +17,7 @@ from app.core.managers import (
     ProjectManager,
     SearchIndexingManager,
     SemanticSearchManager,
+    SettingsManager,
     TaskManager,
 )
 from app.core.services.document_storage import (
@@ -46,7 +47,11 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 @lru_cache
 def get_auth_manager() -> AuthManager:
     settings: Settings = get_settings()
-    return AuthManager(TokenService(settings), RefreshTokenService(settings))
+    return AuthManager(
+        TokenService(settings),
+        RefreshTokenService(settings),
+        settings=settings,
+    )
 
 
 AuthManagerDep = Annotated[AuthManager, Depends(get_auth_manager)]
@@ -134,6 +139,14 @@ def get_dashboard_manager() -> DashboardManager:
 
 
 DashboardManagerDep = Annotated[DashboardManager, Depends(get_dashboard_manager)]
+
+
+@lru_cache
+def get_settings_manager() -> SettingsManager:
+    return SettingsManager()
+
+
+SettingsManagerDep = Annotated[SettingsManager, Depends(get_settings_manager)]
 
 
 @lru_cache

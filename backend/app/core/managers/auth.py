@@ -1,16 +1,25 @@
+import hashlib
 import hmac
+import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlencode
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings, get_settings
 from app.core.services.audit import AuditService
+from app.core.services.password_recovery import (
+    PasswordRecoveryDelivery,
+    SMTPPasswordRecoveryDelivery,
+)
 from app.core.services.passwords import password_service
 from app.core.services.refresh_tokens import RefreshTokenService
 from app.core.services.tokens import InvalidTokenError, TokenPurpose, TokenService
-from app.models import ActionOrigin, Business, User
+from app.models import ActionOrigin, Business, PasswordResetToken, User
 from app.repositories.businesses import BusinessRepository
+from app.repositories.password_resets import PasswordResetRepository
 from app.repositories.refresh_tokens import RefreshTokenRepository
 from app.repositories.users import UserRepository
 from app.schemas.auth import SessionResponse
@@ -47,16 +56,103 @@ class AuthManager:
         businesses: BusinessRepository | None = None,
         refresh_tokens: RefreshTokenRepository | None = None,
         audit: AuditService | None = None,
+        password_resets: PasswordResetRepository | None = None,
+        recovery_delivery: PasswordRecoveryDelivery | None = None,
+        settings: Settings | None = None,
     ) -> None:
+        runtime_settings = settings or get_settings()
         self._tokens = token_service
         self._refresh_token_service = refresh_token_service
         self._users = users or UserRepository()
         self._businesses = businesses or BusinessRepository()
         self._refresh_tokens = refresh_tokens or RefreshTokenRepository()
         self._audit = audit or AuditService()
+        self._password_resets = password_resets or PasswordResetRepository()
+        self._recovery_delivery = recovery_delivery or SMTPPasswordRecoveryDelivery(
+            runtime_settings
+        )
+        self._web_url = runtime_settings.web_url.rstrip("/")
         self._dummy_password_hash = password_service.hash_password(
             "projectbridge dummy password for timing"
         )
+
+    async def request_password_reset(
+        self, session: AsyncSession, email: str
+    ) -> None:
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        user = await self._users.get_by_email(session, email)
+        if user is None:
+            return
+        now = datetime.now(UTC)
+        await self._password_resets.invalidate_for_user(session, user.id, now)
+        reset = PasswordResetToken(
+            user_id=user.id,
+            token_hash=token_hash,
+            expires_at=now + timedelta(minutes=30),
+        )
+        self._password_resets.add(session, reset)
+        business = await self._businesses.get_for_owner(session, user.id)
+        if business is not None:
+            self._audit.record(
+                session,
+                business_id=business.id,
+                actor_user_id=user.id,
+                interface=ActionOrigin.REST,
+                action="auth.password_reset.request",
+                target_type="user",
+                target_id=user.id,
+                outcome="accepted",
+            )
+        await session.commit()
+        reset_url = f"{self._web_url}/reset-password?{urlencode({'token': raw_token})}"
+        delivered = await self._recovery_delivery.send_reset(user.email, reset_url)
+        if not delivered:
+            reset.used_at = datetime.now(UTC)
+            if business is not None:
+                self._audit.record(
+                    session,
+                    business_id=business.id,
+                    actor_user_id=user.id,
+                    interface=ActionOrigin.REST,
+                    action="auth.password_reset.delivery",
+                    target_type="user",
+                    target_id=user.id,
+                    outcome="failure",
+                )
+            await session.commit()
+
+    async def reset_password(
+        self, session: AsyncSession, raw_token: str, new_password: str
+    ) -> None:
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        reset = await self._password_resets.get_for_update(session, token_hash)
+        now = datetime.now(UTC)
+        if reset is None or reset.used_at is not None or reset.expires_at <= now:
+            raise AuthenticationError("Invalid or expired password reset link")
+        user = await self._users.get_by_id(session, reset.user_id)
+        if user is None:
+            reset.used_at = now
+            await session.commit()
+            raise AuthenticationError("Invalid or expired password reset link")
+        user.password_hash = password_service.hash_password(new_password)
+        user.access_token = None
+        reset.used_at = now
+        await self._password_resets.invalidate_for_user(session, user.id, now)
+        await self._refresh_tokens.revoke_user(session, user.id, now)
+        business = await self._businesses.get_for_owner(session, user.id)
+        if business is not None:
+            self._audit.record(
+                session,
+                business_id=business.id,
+                actor_user_id=user.id,
+                interface=ActionOrigin.REST,
+                action="auth.password_reset.complete",
+                target_type="user",
+                target_id=user.id,
+                outcome="success",
+            )
+        await session.commit()
 
     async def signup(self, session: AsyncSession, data: UserCreate) -> AuthResult:
         password_hash = password_service.hash_password(data.password)
@@ -265,6 +361,9 @@ class AuthManager:
             has_business=user.has_business,
             full_name=user.full_name,
             email=user.email,
+            business_name=(
+                user.owned_businesses[0].name if user.owned_businesses else None
+            ),
             next="/dashboard" if user.has_business else "/business/register",
         )
 

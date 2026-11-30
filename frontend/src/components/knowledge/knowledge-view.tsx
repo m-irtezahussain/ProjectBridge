@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
 
 import { Icon } from "@/components/ui/icon";
-import { ApiError } from "@/services/api-client";
+import { PermissionDeniedState } from "@/components/ui/route-state";
+import { ApiError, hasApiStatus } from "@/services/api-client";
 import { listDocuments, type DocumentSummary } from "@/services/documents-api";
 import { listProjects, type ProjectRecord } from "@/services/projects-api";
 import {
@@ -45,6 +46,7 @@ export function KnowledgeView() {
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [indexState, setIndexState] = useState<ProjectIndexState | null>(null);
   const [indexJob, setIndexJob] = useState<SearchIndexJob | null>(null);
   const [isReindexing, startReindexTransition] = useTransition();
@@ -61,7 +63,10 @@ export function KnowledgeView() {
         .catch((loadError: unknown) => {
           if (!active) return;
           if (loadError instanceof ApiError && loadError.status === 401) router.push("/login");
-          else setError(messageFor(loadError));
+          else {
+            setPermissionDenied(hasApiStatus(loadError, 403));
+            setError(messageFor(loadError));
+          }
         })
         .finally(() => { if (active) setLoading(false); });
     }, 0);
@@ -74,7 +79,7 @@ export function KnowledgeView() {
     const timer = window.setTimeout(() => {
       void getProjectIndexState(projectId)
         .then((state) => { if (active) setIndexState(state); })
-        .catch((stateError: unknown) => { if (active) setError(messageFor(stateError)); });
+        .catch((stateError: unknown) => { if (active) { setPermissionDenied(hasApiStatus(stateError, 403)); setError(messageFor(stateError)); } });
     }, 0);
     return () => { active = false; window.clearTimeout(timer); };
   }, [projectId]);
@@ -89,7 +94,7 @@ export function KnowledgeView() {
             setIndexState((current) => current ? { ...current, status: "ready", pending_jobs: 0, last_indexed_at: job.completed_at } : current);
           }
         })
-        .catch((jobError: unknown) => setError(messageFor(jobError)));
+        .catch((jobError: unknown) => { setPermissionDenied(hasApiStatus(jobError, 403)); setError(messageFor(jobError)); });
     }, 2500);
     return () => window.clearInterval(timer);
   }, [indexJob]);
@@ -124,6 +129,7 @@ export function KnowledgeView() {
       setSearchedQuery(normalized);
       setPage(1);
     } catch (searchError) {
+      setPermissionDenied(hasApiStatus(searchError, 403));
       setError(messageFor(searchError));
     } finally {
       setSearching(false);
@@ -149,10 +155,13 @@ export function KnowledgeView() {
           setIndexState((current) => current ? { ...current, status: job.status, pending_jobs: Math.max(1, current.pending_jobs) } : current);
         });
       } catch (reindexError) {
+        setPermissionDenied(hasApiStatus(reindexError, 403));
         setError(messageFor(reindexError));
       }
     });
   }
+
+  if (!loading && permissionDenied) return <PermissionDeniedState module="Knowledge search" />;
 
   return (
     <main className="knowledge-page" id="main-content">

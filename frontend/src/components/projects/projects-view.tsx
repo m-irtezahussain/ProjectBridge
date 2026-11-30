@@ -7,7 +7,8 @@ import { ProjectCard } from "@/components/projects/project-card";
 import type { ProjectFilter, ProjectItem, ProjectStatus } from "@/components/projects/project-data";
 import { ProjectModal, type ProjectInput } from "@/components/projects/project-modal";
 import { Icon } from "@/components/ui/icon";
-import { VersionConflictError } from "@/services/api-client";
+import { PermissionDeniedState } from "@/components/ui/route-state";
+import { hasApiStatus, VersionConflictError } from "@/services/api-client";
 import {
   createProject,
   deleteProject as deleteProjectRequest,
@@ -55,6 +56,7 @@ export function ProjectsView() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [pageError, setPageError] = useState("");
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   const noticeTimer = useRef<number | undefined>(undefined);
@@ -73,6 +75,7 @@ export function ProjectsView() {
   const loadProjects = useCallback(async () => {
     setLoading(true);
     setPageError("");
+    setPermissionDenied(false);
     const options: ProjectListOptions = {
       limit: PAGE_SIZE,
       offset,
@@ -94,6 +97,7 @@ export function ProjectsView() {
         router.push("/login");
         return;
       }
+      setPermissionDenied(hasApiStatus(error, 403));
       setPageError(messageFor(error));
     } finally {
       setLoading(false);
@@ -194,6 +198,8 @@ export function ProjectsView() {
 
   const firstResult = total === 0 ? 0 : offset + 1;
   const lastResult = Math.min(offset + projects.length, total);
+
+  if (!loading && permissionDenied) return <PermissionDeniedState module="Projects" />;
 
   return (
     <main className="projects-page" id="main-content">

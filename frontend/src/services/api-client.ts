@@ -59,10 +59,15 @@ export class VersionConflictError extends ApiError {
   }
 }
 
+export function hasApiStatus(error: unknown, status: number): error is ApiError {
+  return error instanceof ApiError && error.status === status;
+}
+
 type ApiRequestInit = Omit<RequestInit, "body"> & Readonly<{
   body?: BodyInit | null;
   json?: unknown;
   timeoutMs?: number;
+  refresh?: boolean;
 }>;
 
 function structuredDetail(body: ApiErrorBody): StructuredApiError {
@@ -82,7 +87,9 @@ function fallbackMessage(status: number): string {
   return "We could not complete the request. Please try again.";
 }
 
-async function refreshSession(): Promise<boolean> {
+let refreshPromise: Promise<boolean> | null = null;
+
+async function runRefreshSession(): Promise<boolean> {
   try {
     const response = await fetch(`${publicApiBaseUrl()}/api/v1/auth/refresh`, {
       method: "POST",
@@ -93,6 +100,14 @@ async function refreshSession(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function refreshSession(): Promise<boolean> {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = runRefreshSession().finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
 }
 
 async function throwResponseError(response: Response): Promise<never> {
@@ -109,7 +124,7 @@ async function throwResponseError(response: Response): Promise<never> {
   throw new ApiError(message, response.status, code, detail.retryable ?? false, issues);
 }
 
-async function request<T>(path: string, init: ApiRequestInit, allowRefresh: boolean): Promise<T> {
+async function request<T>(path: string, init: Omit<ApiRequestInit, "refresh">, allowRefresh: boolean): Promise<T> {
   const { json, timeoutMs = 10_000, ...requestInit } = init;
   const headers = new Headers(requestInit.headers);
   const body = json === undefined ? requestInit.body : JSON.stringify(json);
@@ -137,7 +152,8 @@ async function request<T>(path: string, init: ApiRequestInit, allowRefresh: bool
 }
 
 export function apiRequest<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
-  return request<T>(path, init, true);
+  const { refresh = true, ...requestInit } = init;
+  return request<T>(path, requestInit, refresh);
 }
 
 export function queryString(values: Readonly<Record<string, unknown>>): string {

@@ -22,6 +22,7 @@ from app.models.oauth import (
     OAuthGrant,
     OAuthRefreshToken,
 )
+from app.models.password_reset import PasswordResetToken
 from app.models.project import Project, ProjectStatus
 from app.models.provenance import ActionOrigin
 from app.models.refresh_token import RefreshToken
@@ -51,6 +52,7 @@ __all__ = [
     "OAuthClient",
     "OAuthGrant",
     "OAuthRefreshToken",
+    "PasswordResetToken",
     "Project",
     "ProjectStatus",
     "ActionOrigin",

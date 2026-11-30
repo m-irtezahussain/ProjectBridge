@@ -23,7 +23,7 @@ export default async function ProjectWorkspacePage({
   if (!Number.isInteger(numericProjectId) || numericProjectId < 1) notFound();
 
   return (
-    <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""}>
+    <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""} workspaceName={session.business_name ?? "Workspace"}>
       <Suspense fallback={<section className="workspace-no-tasks" aria-label="Loading tasks"><h2>Loading tasks…</h2></section>}>
         <ProjectWorkspace projectId={numericProjectId} />
       </Suspense>

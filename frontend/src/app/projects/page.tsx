@@ -17,7 +17,7 @@ export default async function ProjectsPage() {
   if (!session.has_business) redirect("/business/register");
 
   return (
-    <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""}>
+    <DashboardFrame userName={session.full_name ?? "ProjectBridge user"} userEmail={session.email ?? ""} workspaceName={session.business_name ?? "Workspace"}>
       <Suspense fallback={<section className="projects-grid projects-grid--loading" aria-label="Loading projects"><i /><i /><i /><i /></section>}>
         <ProjectsView />
       </Suspense>
