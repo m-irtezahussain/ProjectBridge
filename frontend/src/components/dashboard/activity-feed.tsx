@@ -34,7 +34,7 @@ export function ActivityFeed({ activity }: Readonly<{ activity: DashboardSummary
             <time dateTime={event.occurred_at}>{relativeTime(event.occurred_at)}</time>
           </article>
         })}
-        {activity.length === 0 && <div className="dashboard-card-empty"><p>No recorded activity yet.</p><Link href="/audit">Open audit log</Link></div>}
+        {activity.length === 0 && <div className="dashboard-card-empty"><p>No recorded activity yet</p><Link href="/audit">Open audit log</Link></div>}
       </div>
     </section>
   );

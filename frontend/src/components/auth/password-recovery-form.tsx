@@ -76,7 +76,7 @@ export function PasswordRecoveryForm({ mode, token = "" }: PasswordRecoveryFormP
     <button className="auth-submit" type="submit" disabled={pending}>
       {pending ? "Please wait…" : mode === "request" ? "Send reset link" : "Update password"}<Icon name="arrow" />
     </button>
-    {notice && <p className="auth-notice" role="alert"><Icon name="spark" />{notice}</p>}
+    {notice && <p className="auth-notice" role="alert"><Icon name="lock" />{notice}</p>}
     <p className="auth-switch"><Link href="/login">Back to sign in</Link></p>
   </form>;
 }

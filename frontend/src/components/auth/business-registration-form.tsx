@@ -48,7 +48,7 @@ export function BusinessRegistrationForm() {
         {isPending ? "Creating workspace…" : "Register business"}
         <Icon name="arrow" />
       </button>
-      {notice && <p className="auth-notice" role="alert"><Icon name="spark" />{notice}</p>}
+      {notice && <p className="auth-notice" role="alert"><Icon name="lock" />{notice}</p>}
     </form>
   );
 }

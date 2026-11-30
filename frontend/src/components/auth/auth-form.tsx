@@ -92,7 +92,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         {isPending ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
         <Icon name="arrow" />
       </button>
-      {notice && <p className="auth-notice" role="status"><Icon name="spark" />{notice}</p>}
+      {notice && <p className="auth-notice" role="status"><Icon name="lock" />{notice}</p>}
       <p className="auth-switch">
         {isSignup ? "Already have a workspace?" : "New to ProjectBridge?"}{" "}
         <Link href={isSignup ? "/login" : "/signup"}>{isSignup ? "Sign in" : "Create an account"}</Link>

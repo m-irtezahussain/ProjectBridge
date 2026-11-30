@@ -16,7 +16,7 @@ export function RecentTaskList({ tasks }: Readonly<{ tasks: DashboardSummary["re
             <em>{task.status}</em><Icon name="chevron" />
           </Link>
         ))}
-        {tasks.length === 0 && <div className="dashboard-card-empty"><Icon name="check" /><p>No open tasks.</p><Link href="/projects">Open projects</Link></div>}
+        {tasks.length === 0 && <div className="dashboard-card-empty"><Icon name="check" /><p>No open tasks</p><Link href="/projects">Open projects</Link></div>}
       </div>
       <aside className="mcp-status" id="integrations"><span><Icon name="command" /></span><p><strong>Shared workspace core</strong><small>Web and MCP activity use the same tenant-scoped data</small></p><i /></aside>
     </section>

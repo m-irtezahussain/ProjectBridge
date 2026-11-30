@@ -1048,7 +1048,7 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
         </div>
         <label className="workspace-search">
           <Icon name="search" />
-          <input value={queryInput} onChange={(event) => setQueryInput(event.target.value)} placeholder="Search tasks…" aria-label="Search tasks" />
+          <input value={queryInput} onChange={(event) => setQueryInput(event.target.value)} placeholder="Search tasks" aria-label="Search tasks" />
         </label>
         <TaskPriorityFilter
           priority={priority}

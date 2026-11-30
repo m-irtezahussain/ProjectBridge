@@ -23,8 +23,8 @@ export function WorkflowSection() {
     <section className="workflow-section" id="workflow" aria-labelledby="workflow-title">
       <div className="shell workflow-layout">
         <div className="workflow-copy scroll-reveal">
-          <span className="eyebrow">One core · Two interfaces</span>
-          <h2 id="workflow-title">Your app and your assistant finally speak the same language.</h2>
+          <span className="eyebrow">One core, two interfaces</span>
+          <h2 id="workflow-title">Your app and your assistant share the same backend</h2>
           <p>
             The web application and MCP server sit on the same permission-aware backend.
             Work stays consistent no matter where it starts.

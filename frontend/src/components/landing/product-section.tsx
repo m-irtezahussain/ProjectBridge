@@ -11,7 +11,7 @@ const features: Array<{
   {
     icon: "command",
     kicker: "Work management",
-    title: "A calm place for complex work.",
+    title: "One place for projects and tasks",
     body: "Shape projects, responsibilities, and timelines in a workspace designed to keep decisions close to execution.",
     detail: (
       <div className="mini-board" aria-hidden="true">
@@ -24,20 +24,20 @@ const features: Array<{
   {
     icon: "document",
     kicker: "Document intelligence",
-    title: "Turn source material into accountable action.",
+    title: "Turn source material into accountable action",
     body: "Preserve every original file, extract useful context, and trace generated tasks back to the exact source that informed them.",
     detail: (
       <div className="document-stack" aria-hidden="true">
-        <span><Icon name="document" /><i>BRIEF</i></span>
-        <span><Icon name="spark" /><i>EXTRACT</i></span>
-        <span><Icon name="check" /><i>ACTION</i></span>
+        <span><Icon name="document" /><i>Brief</i></span>
+        <span><Icon name="layers" /><i>Extract</i></span>
+        <span><Icon name="check" /><i>Action</i></span>
       </div>
     ),
   },
   {
     icon: "search",
     kicker: "Project memory",
-    title: "Find the decision, not just the file.",
+    title: "Find the decision, not just the file",
     body: "Search tasks, project history, and document knowledge semantically—inside the app or through an authorized assistant.",
     detail: (
       <div className="search-demo" aria-hidden="true">
@@ -55,7 +55,7 @@ export function ProductSection() {
       <div className="section-heading section-heading--split scroll-reveal">
         <div>
           <span className="eyebrow">A system that compounds</span>
-          <h2 id="product-title">Every project becomes usable context.</h2>
+          <h2 id="product-title">Every project becomes usable context</h2>
         </div>
         <p>
           ProjectBridge connects planning, source material, and AI execution so your

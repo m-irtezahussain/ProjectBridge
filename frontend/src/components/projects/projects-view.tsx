@@ -214,7 +214,7 @@ export function ProjectsView() {
         <article><span>Needs attention</span><strong>{projects.filter((project) => project.status === "At risk").length.toString().padStart(2, "0")}</strong><small>On this page</small></article>
       </section>
       <section className="projects-toolbar">
-        <label><Icon name="search" /><input type="search" value={queryInput} onChange={(event) => setQueryInput(event.target.value)} placeholder="Search projects…" aria-label="Search projects" /></label>
+        <label><Icon name="search" /><input type="search" value={queryInput} onChange={(event) => setQueryInput(event.target.value)} placeholder="Search projects" aria-label="Search projects" /></label>
         <div className="projects-filters" aria-label="Filter projects">{filters.map((item) => <button className={filter === item ? "active" : ""} type="button" key={item} onClick={() => replaceParams({ status: item === "All" ? null : item, offset: null })}>{item}</button>)}</div>
         <label className="discovery-sort"><span>Sort</span><select aria-label="Sort projects" value={`${sortBy}:${sortOrder}`} onChange={(event) => { const [sort, order] = event.target.value.split(":"); replaceParams({ sort, order, offset: null }); }}><option value="id:desc">Newest first</option><option value="id:asc">Oldest first</option><option value="name:asc">Name A–Z</option><option value="name:desc">Name Z–A</option><option value="status:asc">Status</option></select></label>
         <small>{firstResult}–{lastResult} of {total}</small>

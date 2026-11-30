@@ -78,7 +78,7 @@ function DashboardFrameContent({ children }: Readonly<{ children: ReactNode }>) 
             aria-label="Open navigation"
             onClick={() => setSidebarOpen(true)}
           ><i /><i /><i /></button>
-          <label className="dashboard-search"><Icon name="search" /><input type="search" placeholder="Search projects, tasks, documents…" aria-label="Search workspace" /><kbd>⌘ K</kbd></label>
+          <label className="dashboard-search"><Icon name="search" /><input type="search" placeholder="Search" aria-label="Search workspace" /><kbd>⌘ K</kbd></label>
           <div className="dashboard-topbar__actions">
             <NotificationsMenu />
             <Link className="dashboard-create" href="/projects"><span>+</span> New project</Link>

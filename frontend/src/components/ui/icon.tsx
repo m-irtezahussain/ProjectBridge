@@ -94,9 +94,11 @@ export function Icon({ name, ...props }: IconProps) {
     <svg
       aria-hidden="true"
       fill="none"
+      width={16}
+      height={16}
       viewBox="0 0 24 24"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       {...props}

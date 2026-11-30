@@ -22,7 +22,7 @@ export function ProjectHealth({ projects }: Readonly<{ projects: DashboardSummar
             <strong className="project-open-count">{project.task_total - project.task_completed}</strong>
           </Link>
         ))}
-        {projects.length === 0 && <div className="dashboard-card-empty"><Icon name="layers" /><p>No projects yet.</p><Link href="/projects">Create a project</Link></div>}
+        {projects.length === 0 && <div className="dashboard-card-empty"><Icon name="layers" /><p>No projects yet</p><Link href="/projects">Create a project</Link></div>}
       </div>
     </section>
   );

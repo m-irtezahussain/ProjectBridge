@@ -26,7 +26,7 @@ function metricsFor(summary: DashboardSummary): readonly DashboardMetric[] {
   ];
 }
 
-export function DashboardView({ firstName }: Readonly<{ firstName: string }>) {
+export function DashboardView() {
   const { data: summary, error, loading, reload } = useServerState<DashboardSummary>(getDashboardSummary);
   const permissionDenied = hasApiStatus(error, 403);
 
@@ -41,7 +41,7 @@ export function DashboardView({ firstName }: Readonly<{ firstName: string }>) {
 
   return (
     <main className="dashboard-content" id="main-content">
-      <section className="dashboard-intro dashboard-enter"><div><span className="eyebrow">Workspace overview</span><h1>Welcome back, {firstName}.</h1><p>Live project, task, document, and activity data from this workspace.</p></div><div className="dashboard-intro__status"><i /><span><strong>Live workspace data</strong><small>Tenant-scoped API summary</small></span></div></section>
+      <section className="dashboard-intro dashboard-enter"><div><span className="eyebrow">Workspace</span><h1>Overview</h1><p>Projects, tasks, documents, and recent activity</p></div><div className="dashboard-intro__status"><i /><span><strong>Live workspace data</strong><small>Tenant-scoped API summary</small></span></div></section>
       <section className="dashboard-metrics" aria-label="Workspace metrics">{metricsFor(summary).map((metric, index) => <MetricCard metric={metric} index={index + 1} key={metric.label} />)}</section>
       <div className="dashboard-grid dashboard-grid--primary"><ProjectHealth projects={summary.projects} /><TaskOverview breakdown={summary.task_breakdown} total={summary.metrics.total_tasks} completed={summary.metrics.completed_tasks} /></div>
       <div className="dashboard-grid dashboard-grid--secondary"><ActivityFeed activity={summary.activity} /><RecentTaskList tasks={summary.recent_tasks} /></div>

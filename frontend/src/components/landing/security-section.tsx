@@ -13,7 +13,7 @@ export function SecuritySection() {
       <div className="security-card scroll-reveal">
         <div className="security-card__copy">
           <span className="eyebrow eyebrow--dark">Security by architecture</span>
-          <h2 id="security-title">Context should be useful.<br />Never porous.</h2>
+          <h2 id="security-title">Context should be useful,<br />never porous</h2>
           <p>
             Every business boundary is enforced below the interface layer. OCR and
             document text are treated as untrusted data, while every action remains

@@ -153,7 +153,7 @@ export function IngestionPanel({ document, project }: IngestionPanelProps) {
       {permissionDenied ? <PermissionDeniedNotice module="OCR ingestion" /> : error && <div className="ingestion-error" role="alert"><Icon name="document" /><span>{error}</span></div>}
 
       {!permissionDenied && (loading ? <div className="ingestion-loading"><i /><i /><i /><i /></div> : !run ? (
-        <div className="ingestion-start"><div><Icon name="spark" /><span><strong>Ready to extract safely</strong><small>{project ? `Tasks will be linked to ${project.name}.` : "Link this source to a project before starting ingestion."}</small></span></div><button type="button" onClick={start} disabled={!sourceReady || !project || isPending}>{isPending ? "Starting…" : "Start ingestion"}</button></div>
+        <div className="ingestion-start"><div><Icon name="document" /><span><strong>Ready to extract</strong><small>{project ? `Tasks will be linked to ${project.name}` : "Link this source to a project before starting ingestion"}</small></span></div><button type="button" onClick={start} disabled={!sourceReady || !project || isPending}>{isPending ? "Starting…" : "Start ingestion"}</button></div>
       ) : (
         <>
           <div className="ingestion-overview"><div><span>Run #{run.id}</span><strong>{ingestionProgress(run)}%</strong></div><span className="ingestion-overview__track"><i style={{ width: `${ingestionProgress(run)}%` }} /></span><small>Attempt {run.attempts} of {run.max_attempts}{run.next_attempt_at ? ` · next worker check ${new Date(run.next_attempt_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</small></div>

@@ -20,7 +20,6 @@ const tasks = [
 export function ProductPreview({ status }: ProductPreviewProps) {
   return (
     <div className="product-preview reveal reveal--delay-2" aria-label="Illustrative ProjectBridge dashboard">
-      <div className="product-preview__glow" aria-hidden="true" />
       <div className="app-window">
         <div className="app-window__bar">
           <div className="window-dots" aria-hidden="true"><i /><i /><i /></div>
@@ -49,7 +48,7 @@ export function ProductPreview({ status }: ProductPreviewProps) {
           </aside>
           <div className="app-content">
             <div className="app-content__header">
-              <div><small>Tuesday, November 16</small><h2>Good morning, Maya</h2></div>
+              <div><small>November 2026</small><h2>Workspace overview</h2></div>
               <button className="icon-button" aria-label="Search preview"><Icon name="search" /></button>
             </div>
             <div className="metric-row">
@@ -71,10 +70,10 @@ export function ProductPreview({ status }: ProductPreviewProps) {
                 </div>
               </section>
               <section className="ai-panel">
-                <div className="ai-panel__orb"><Icon name="spark" /></div>
-                <small>ProjectBridge AI</small>
+                <div className="ai-panel__orb"><Icon name="document" /></div>
+                <small>Document ingestion</small>
                 <h3>Brief processed</h3>
-                <p>6 tasks suggested from <strong>campaign-brief.pdf</strong></p>
+                <p>6 tasks extracted from <strong>campaign-brief.pdf</strong></p>
                 <div className="ai-panel__action"><Icon name="check" /> Ready for review <Icon name="arrow" /></div>
               </section>
             </div>
@@ -87,7 +86,7 @@ export function ProductPreview({ status }: ProductPreviewProps) {
         <Icon name="check" />
       </div>
       <div className="floating-note floating-note--right">
-        <span className="pulse" />
+        <span className="status-dot status-dot--ok" />
         <span><small>Assistant connected</small>via MCP</span>
       </div>
     </div>

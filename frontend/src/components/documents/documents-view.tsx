@@ -125,7 +125,7 @@ export function DocumentsView() {
       </section>
 
       <section className="documents-toolbar">
-        <label><Icon name="search" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search filename or hash…" aria-label="Search documents" /></label>
+        <label><Icon name="search" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search filename or hash" aria-label="Search documents" /></label>
         <select value={projectId} onChange={(event) => setProjectId(event.target.value === "all" ? "all" : Number(event.target.value))} aria-label="Filter documents by project"><option value="all">All projects</option>{projects.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}</select>
         <div className="documents-filters" aria-label="Filter documents by status">{filters.map((status) => <button className={filter === status ? "active" : ""} type="button" key={status} onClick={() => setFilter(status)}>{status === "all" ? "All" : documentStatusLabel(status)}</button>)}</div>
       </section>
