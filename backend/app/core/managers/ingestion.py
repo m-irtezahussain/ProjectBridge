@@ -1,3 +1,4 @@
+import logging
 import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -43,6 +44,8 @@ from app.repositories.mcp_operations import MCPAuditRepository, MCPIdempotencyRe
 from app.repositories.projects import ProjectRepository
 from app.repositories.search import SearchRepository
 from app.repositories.tasks import TaskRepository
+
+logger = logging.getLogger(__name__)
 
 
 class IngestionNotFoundError(ValueError):
@@ -710,6 +713,12 @@ class IngestionManager:
         self, session: AsyncSession, run: IngestionRun, error: Exception
     ) -> None:
         stage_name, stage = self._current_stage(run)
+        logger.exception(
+            "Ingestion run %s failed in stage %s",
+            run.id,
+            stage_name,
+            exc_info=error,
+        )
         setattr(run, stage, StageStatus.FAILED)
         run.last_error_stage = stage_name
         run.last_error_code = type(error).__name__

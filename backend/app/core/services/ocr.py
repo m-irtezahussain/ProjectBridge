@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Protocol
+
+logger = logging.getLogger(__name__)
 
 
 class OCRError(RuntimeError):
@@ -48,6 +51,7 @@ class PaddleOCRProvider:
                 use_doc_orientation_classify=True,
                 use_doc_unwarping=False,
                 use_textline_orientation=True,
+                enable_mkldnn=False,
             )
         return self._predictor
 
@@ -59,6 +63,7 @@ class PaddleOCRProvider:
         try:
             outputs = list(predictor.predict(str(path)))
         except Exception as error:
+            logger.exception("PaddleOCR inference failed")
             raise OCRError("OCR inference failed") from error
         texts: list[str] = []
         scores: list[float] = []
