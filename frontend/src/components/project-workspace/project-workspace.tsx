@@ -1229,7 +1229,7 @@ export function ProjectWorkspace({ projectId }: Readonly<{ projectId: number }>)
             </header>
             <div className="project-dialog__intro">
               <small>Project task</small>
-              <h2 id="task-dialog-title">{editingTask ? "Refine the next move." : "Add the next move."}</h2>
+              <h2 id="task-dialog-title">{editingTask ? "Update task" : "Add task"}</h2>
               <p>Changes are stored securely in this project&apos;s tenant-scoped task workspace.</p>
             </div>
             <form onSubmit={submitTask}>

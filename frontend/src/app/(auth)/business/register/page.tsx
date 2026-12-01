@@ -22,7 +22,7 @@ export default async function BusinessRegistrationPage() {
   return (
     <AuthShell
       eyebrow="One last step"
-      title="Name the workspace your team will share."
+      title="Name the workspace your team will share"
       description="Your business boundary keeps projects, documents, search context, and assistant access isolated from every other organization."
     >
       <BusinessRegistrationForm />

@@ -120,7 +120,7 @@ export function ProjectModal({ project, onClose, onSave, error, saving }: Projec
       <button className="project-dialog-backdrop" type="button" aria-label="Close project dialog" onClick={onClose} />
       <section className="project-dialog" role="dialog" aria-modal="true" aria-labelledby="project-dialog-title">
         <header><span>{project ? "Edit workspace project" : "Create project"}</span><button type="button" aria-label="Close" onClick={onClose}>×</button></header>
-        <div className="project-dialog__intro"><small>Project details</small><h2 id="project-dialog-title">{project ? `Update ${project.name}` : "Start something meaningful."}</h2><p>Set the project foundation now. Tasks, documents, and team access can be connected afterward.</p></div>
+        <div className="project-dialog__intro"><small>Project details</small><h2 id="project-dialog-title">{project ? `Update ${project.name}` : "Create project"}</h2><p>Set the project foundation now. Tasks, documents, and team access can be connected afterward.</p></div>
         <form onSubmit={handleSubmit}>
           <label><span>Project name</span><input name="name" defaultValue={project?.name} placeholder="e.g. Customer portal launch" minLength={2} maxLength={120} required autoFocus /></label>
           <label><span>Description <small>Optional</small></span><textarea name="description" defaultValue={project?.description ?? ""} placeholder="What outcome should this project create?" maxLength={2000} /></label>

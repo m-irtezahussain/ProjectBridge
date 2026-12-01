@@ -17,8 +17,8 @@
   --amber: #d9a441;
   --danger: #e5484d;
   --shell: 1200px;
-  --font-sans: var(--font-sans, "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-  --font-mono: var(--font-mono, "Geist Mono", "SFMono-Regular", Consolas, monospace);
+  --font-sans: var(--font-geist-sans, "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  --font-mono: var(--font-geist-mono, "Geist Mono", "SFMono-Regular", Consolas, monospace);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 150ms;
   --duration-medium: 320ms;
@@ -1116,3 +1116,460 @@ svg { display: block; }
 .route-state { display: grid; min-height: calc(100vh - 80px); place-items: center; padding: 32px; background: var(--bg); }.route-state > section { display: grid; width: min(100%, 560px); place-items: center; padding: clamp(32px, 6vw, 64px); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-align: center; }.route-state__icon { display: grid; width: 48px; height: 48px; margin-bottom: 20px; place-items: center; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel-raised); color: var(--secondary); }.route-state__icon svg { width: 20px; height: 20px; }.route-state small { color: var(--muted); font: 500 12px/1.2 var(--font-mono); }.route-state h1 { margin: 12px 0 8px; font-size: clamp(28px, 4vw, 36px); font-weight: 500; letter-spacing: -0.02em; }.route-state p { max-width: 430px; margin: 0 0 24px; color: var(--secondary); font-size: 14px; line-height: 1.6; }.route-state code { margin: -8px 0 20px; color: var(--muted); font-size: 12px; }.route-state a, .route-state button { display: flex; min-height: 40px; align-items: center; gap: 8px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel-raised); color: var(--ink); cursor: pointer; font-size: 9px; font-weight: 700; }.route-state a svg, .route-state button svg { width: 13px; }.auth-route-loading { display: grid; grid-template-columns: 1fr 1fr; }.auth-route-loading > section { display: grid; align-content: center; gap: 13px; padding: 12vw; }.auth-route-loading i, .auth-route-loading aside { display: block; border-radius: 9px; background: linear-gradient(100deg, #101412 30%, #171d19 50%, #101412 70%); background-size: 300% 100%; animation: dashboard-shimmer 1.4s ease infinite; }.auth-route-loading i { height: 45px; }.auth-route-loading aside { margin: 14px; }
 .permission-notice { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 11px; margin: 14px 0; padding: 13px; border: 1px solid rgb(255 207 112 / 18%); border-radius: 7px; background: rgb(255 207 112 / 4%); }.permission-notice > svg { width: 18px; color: var(--amber); }.permission-notice strong { display: block; color: #d2c19c; font-size: 9px; }.permission-notice p { margin: 5px 0 0; color: #8a7d63; font-size: 7px; line-height: 1.5; }
 @media (max-width: 700px) { .route-state { min-height: calc(100vh - 68px); padding: 16px; }.route-state > section { padding: 38px 20px; }.auth-route-loading { grid-template-columns: 1fr; }.auth-route-loading > aside { display: none; } }
+
+/* Unslop repair pass: readable product UI, quiet chrome, one signal accent. */
+body {
+  background: #101112;
+}
+
+.dashboard-app {
+  background: #101112;
+}
+
+.dashboard-sidebar {
+  background: #0d0e0f;
+  box-shadow: none;
+}
+
+.dashboard-topbar {
+  background: rgb(16 17 18 / 94%);
+  backdrop-filter: blur(10px);
+}
+
+.dashboard-search:focus-within,
+.workspace-search:focus-within,
+.projects-toolbar > label:focus-within {
+  border-color: var(--line-strong);
+  background: var(--panel-raised);
+  box-shadow: 0 0 0 2px rgb(184 242 92 / 16%);
+}
+
+.dashboard-app :is(p, label, button, input, textarea, select) {
+  font-size: 13px !important;
+  line-height: 1.5;
+}
+
+.dashboard-app :is(small, code, time, dt, dd, th, em) {
+  font-size: 12px !important;
+  letter-spacing: 0 !important;
+  line-height: 1.4;
+}
+
+.dashboard-app :is(small, th, label, em) {
+  text-transform: none !important;
+}
+
+.dashboard-app h3 {
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.01em !important;
+}
+
+.dashboard-search input,
+.dashboard-create,
+.notification-popover article strong,
+.notification-popover > footer a,
+.settings-tabs a,
+.settings-form footer > span,
+.settings-grants h3,
+.project-table__head,
+.project-row strong,
+.project-progress b,
+.project-task-count,
+.project-open-count,
+.task-chart li,
+.task-chart li strong,
+.task-throughput span,
+.task-throughput b,
+.activity-list p,
+.activity-list p strong,
+.activity-avatar,
+.deadline-list article p strong,
+.deadline-list article p span,
+.deadline-list > div > a p strong,
+.deadline-list > div > a p span,
+.dashboard-card-empty a,
+.projects-heading .eyebrow,
+.projects-create,
+.projects-summary span,
+.projects-summary small,
+.projects-card__title h2,
+.projects-card__title small,
+.projects-card > p,
+.projects-card__open,
+.workspace-heading p,
+.workspace-new-task,
+.workspace-views button,
+.workspace-search input,
+.kanban-column > header span,
+.task-card h3,
+.task-card > p,
+.task-card__labels span,
+.task-list__head,
+.task-list > article,
+.documents-heading .eyebrow,
+.documents-heading p,
+.documents-upload,
+.knowledge-heading .eyebrow,
+.knowledge-heading p,
+.knowledge-search__query input,
+.knowledge-result-list blockquote,
+.audit-heading .eyebrow,
+.audit-heading p,
+.audit-table td,
+.audit-table td strong,
+.audit-table code,
+.route-state a,
+.route-state button,
+.permission-notice strong,
+.permission-notice p {
+  font-size: 13px !important;
+  line-height: 1.45;
+}
+
+.dashboard-metric strong,
+.projects-summary strong,
+.workspace-insights strong,
+.task-donut strong {
+  font-size: 28px !important;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-card__header h2,
+.settings-section > header h2,
+.knowledge-results > header h2,
+.knowledge-index > header h2 {
+  font-size: 17px !important;
+  font-weight: 500;
+}
+
+.dashboard-content,
+.projects-page,
+.project-workspace,
+.documents-page,
+.knowledge-page,
+.audit-page {
+  width: min(100%, 1440px);
+  padding-inline: clamp(24px, 3vw, 40px);
+}
+
+.dashboard-metric,
+.dashboard-card,
+.settings-section,
+.projects-card,
+.workspace-toolbar,
+.kanban-column,
+.task-list,
+.documents-summary,
+.documents-toolbar,
+.documents-list,
+.knowledge-search,
+.knowledge-results,
+.knowledge-index,
+.audit-filters,
+.audit-table-wrap {
+  border-color: var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: none;
+}
+
+.projects-card,
+.project-select-trigger,
+.task-card-status-trigger,
+.task-list-status-trigger,
+.workspace-priority,
+.projects-grid--loading i {
+  background: var(--panel);
+}
+
+.projects-card::after,
+.projects-summary article::after,
+.workflow-section::before,
+.security-visual::before,
+.auth-page__visual::before,
+.auth-page__ambient,
+.product-preview__glow {
+  display: none;
+}
+
+.projects-card::before {
+  left: 20px;
+  width: 28px;
+  height: 2px;
+  box-shadow: none;
+}
+
+.projects-card:hover,
+.projects-create:hover,
+.workspace-new-task:hover,
+.dashboard-create:hover,
+.auth-submit:hover,
+.task-card:hover {
+  translate: none;
+  box-shadow: none;
+}
+
+.projects-status i,
+.task-status-pill i,
+.kanban-column > header i,
+.knowledge-index__status > i {
+  box-shadow: none;
+}
+
+.project-status,
+.projects-status,
+.task-status-pill,
+.task-priority,
+.audit-interface,
+.audit-outcome,
+.live-indicator,
+.knowledge-safety,
+.audit-authorized,
+.ingestion-run-status {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.project-select-option.is-selected,
+.task-status-menu__option.is-selected,
+.workspace-priority-menu__option.is-selected,
+.workspace-views button.active,
+.projects-filters button.active {
+  border-color: var(--line-strong);
+  background: var(--panel-raised);
+  color: var(--ink);
+}
+
+.project-select-option.is-selected::before {
+  box-shadow: none;
+}
+
+.dashboard-enter,
+.projects-card,
+.projects-summary,
+.projects-toolbar,
+.workspace-heading,
+.workspace-insights,
+.workspace-toolbar,
+.workspace-view,
+.task-card,
+.documents-page,
+.knowledge-page,
+.audit-page {
+  animation: none;
+}
+
+.hero {
+  min-height: 820px;
+  grid-template-columns: minmax(0, .82fr) minmax(520px, 1.18fr);
+  gap: 48px;
+}
+
+.hero h1 {
+  max-width: 620px;
+  font-size: clamp(48px, 5.4vw, 72px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.hero__actions .button--primary {
+  min-width: 152px;
+}
+
+.floating-note {
+  border-color: var(--line-strong);
+  background: #181b19;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 24%);
+  backdrop-filter: none;
+}
+
+.pulse {
+  box-shadow: none;
+}
+
+.feature-card,
+.mini-board span,
+.document-stack span,
+.search-demo {
+  box-shadow: none;
+}
+
+.security-card {
+  background: #d5f49f;
+}
+
+.security-visual {
+  background: #141615;
+}
+
+.security-orbit {
+  border-color: rgb(237 237 239 / 10%);
+}
+
+.security-core,
+.security-node {
+  border-radius: 12px;
+}
+
+@media (max-width: 1120px) {
+  .site-header__inner {
+    grid-template-columns: 1fr auto;
+  }
+
+  .site-nav {
+    display: none;
+  }
+
+  .hero {
+    min-height: auto;
+    grid-template-columns: 1fr;
+    gap: 56px;
+    padding-top: 144px;
+    padding-bottom: 80px;
+  }
+
+  .hero__copy {
+    max-width: 760px;
+  }
+
+  .product-preview {
+    width: 100%;
+    justify-self: stretch;
+  }
+
+  .floating-note--right {
+    right: 16px;
+  }
+
+  .floating-note--left {
+    left: 16px;
+  }
+
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .feature-card {
+    min-height: 400px;
+  }
+
+  .workflow-layout,
+  .security-card {
+    grid-template-columns: 1fr;
+  }
+
+  .workflow-copy {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .shell {
+    width: min(100% - 32px, var(--shell));
+  }
+
+  .site-header__inner {
+    min-height: 64px;
+  }
+
+  .header-login {
+    display: none;
+  }
+
+  .hero {
+    gap: 40px;
+    padding-top: 112px;
+    padding-bottom: 64px;
+  }
+
+  .hero h1 {
+    font-size: clamp(40px, 12vw, 52px);
+    line-height: 1.04;
+  }
+
+  .hero__lede {
+    font-size: 16px;
+  }
+
+  .hero__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .hero__actions .button {
+    width: 100%;
+  }
+
+  .hero__proof {
+    gap: 12px 16px;
+  }
+
+  .app-window {
+    min-height: 500px;
+  }
+
+  .app-shell {
+    min-width: 720px;
+  }
+
+  .product-preview {
+    overflow: hidden;
+    border-radius: 16px;
+  }
+
+  .floating-note {
+    display: none;
+  }
+
+  .section {
+    padding-block: 80px;
+  }
+
+  .section-heading--split {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .section-heading h2,
+  .workflow-copy h2,
+  .security-card h2,
+  .cta-panel h2 {
+    font-size: clamp(36px, 11vw, 48px);
+    letter-spacing: -0.035em;
+  }
+
+  .capability-strip__inner,
+  .capability-strip__items {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .capability-strip__inner {
+    padding-block: 24px;
+  }
+
+  .capability-strip__items {
+    gap: 12px;
+  }
+
+  .capability-strip__items span {
+    gap: 12px;
+  }
+
+  .dashboard-app :is(p, label, button, input, textarea, select) {
+    font-size: 14px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

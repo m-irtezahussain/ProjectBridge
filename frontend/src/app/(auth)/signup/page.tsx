@@ -12,7 +12,7 @@ export default function SignupPage() {
   return (
     <AuthShell
       eyebrow="Create your workspace"
-      title="Build a shared memory for your projects."
+      title="Build a shared memory for your projects"
       description="Bring your team, source documents, and trusted assistants into one secure operational layer."
     >
       <AuthForm mode="signup" />

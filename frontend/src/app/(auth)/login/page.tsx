@@ -11,9 +11,9 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <AuthShell
-      eyebrow="Welcome back"
-      title="Return to the work that matters."
-      description="Sign in to your workspace and pick up with the same project context your team and assistants share."
+      eyebrow="Workspace access"
+      title="Sign in to ProjectBridge"
+      description="Continue with the same project context, permissions, and source history your team and assistants share."
     >
       <AuthForm mode="login" />
     </AuthShell>
