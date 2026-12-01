@@ -1,172 +1,304 @@
 # ProjectBridge
 
-ProjectBridge is a container-first, multi-tenant project management platform with two
-interfaces over one backend core:
+<p align="center">
+  <img src="readMe.jpeg" alt="ProjectBridge project management workspace" width="100%">
+</p>
 
-- a Next.js web application;
-- a FastAPI REST API and MCP Streamable HTTP server;
-- PostgreSQL through async SQLAlchemy and Alembic.
+Project operations for teams and MCP assistants, backed by one secure, multi-tenant core.
 
-The backend implements authentication, businesses, projects, tasks, immutable document
-upload, a controlled OCR ingestion workflow, and tenant-separated semantic knowledge
-search through shared managers and services.
+## Overview
 
-## Start the stack
+ProjectBridge is a container-first project management application delivered through two
+interfaces: a Next.js web app for people and a Streamable HTTP MCP server for compatible
+assistants. Both interfaces use the same FastAPI managers, permission checks, repositories,
+and PostgreSQL data.
 
-Requirements: Docker Desktop with Docker Compose v2.
+Teams can manage projects and tasks, preserve original source documents, extract proposed
+work through OCR, and retrieve tenant-separated project knowledge with semantic search.
+Every mutation is permission checked and auditable, whether it starts in the browser or an
+MCP client.
+
+ProjectBridge is a good fit when you need:
+
+- one operational workspace shared by people and authorized assistants;
+- traceable tasks linked to immutable source documents;
+- tenant-scoped REST, MCP, OCR, and semantic-search workflows;
+- a local, containerized stack with self-hosted storage and AI infrastructure.
+
+It is not intended to be a hosted SaaS out of the box. Production deployment requires your
+own object storage, embedding service, vector database, TLS, and secret management.
+
+## Features
+
+- **One core, two interfaces** — the REST API and MCP server share managers and services
+  instead of duplicating business rules.
+- **Multi-tenant workspaces** — repository-level business scoping protects projects, tasks,
+  documents, audit events, and vector collections.
+- **Authentication and authorization** — secure cookies for the web app, OAuth 2.0 with
+  PKCE for MCP clients, revocable grants, scoped access, and owner-bound workspaces.
+- **Project and task management** — create, update, assign, filter, archive, and track work
+  with optimistic version checks and retry-safe idempotency keys.
+- **Immutable document storage** — direct uploads to private S3-compatible storage with
+  MIME, magic-byte, size, page, decompression, and image-dimension validation.
+- **Controlled OCR ingestion** — PP-OCRv6 runs outside the API process and extracts only
+  explicitly marked task and action candidates for human review.
+- **Traceable task provenance** — source-backed tasks retain document, OCR, page, line,
+  extractor, and ingestion references.
+- **Semantic project knowledge** — Ollama embeddings and tenant-separated Chroma
+  collections support bounded, source-linked retrieval.
+- **MCP tools and resources** — typed tools cover accounts, projects, tasks, documents,
+  ingestion, search, and audit; stable resources expose compact project context.
+- **Auditability and resilience** — append-only audit records, background-job leases,
+  bounded retries, durable checkpoints, and structured public errors.
+
+## Quickstart
+
+### Requirements
+
+- Git
+- Docker Desktop or Docker Engine with Docker Compose v2
+- At least 8 GB of available memory; OCR images are comparatively large
+
+Python and Node.js are only required when running services directly on the host. The
+containerized development stack uses Python 3.12 and Node.js 22.
+
+### 1. Clone and start the development stack
+
+Replace `<repository-url>` with this repository's Git URL.
 
 ```bash
+git clone <repository-url> projectbridge
+cd projectbridge
 docker compose up --build --wait
 ```
 
-Then open:
+Compose builds the application, starts PostgreSQL, applies Alembic migrations, and launches
+the API, web app, OCR worker, and RAG worker.
 
-- Web app: <http://localhost:3000>
-- REST documentation: <http://localhost:8000/docs>
-- Liveness: <http://localhost:8000/api/v1/health/live>
-- Database readiness: <http://localhost:8000/api/v1/health/ready>
-- MCP Streamable HTTP: `http://localhost:8000/mcp/`
+### 2. Verify the backend
 
-The MCP server exposes authenticated account, project, and task tools. Read tools include
-`get_current_account`, paginated/filterable project and task lookup, and assignee discovery;
-write tools include project creation, updates, and archival plus task creation, assignment,
-reassignment, updates, and retry-safe archival. The HTTP MCP endpoint requires a
-ProjectBridge MCP OAuth access token and resolves its user, active grant, scopes, and owned
-business before accepting a request. Creates, updates, assignments, archives, and ingestion
-control mutations require a retry-stable idempotency key. Updates and archives also require the
-latest returned `version`, preventing stale writers from overwriting newer changes. Idempotency
-claims use a configurable lease (`MCP_IDEMPOTENCY_LEASE_SECONDS`), recover expired `started`
-claims, and are retained before bounded opportunistic cleanup according to
-`MCP_IDEMPOTENCY_RETENTION_HOURS` and `MCP_IDEMPOTENCY_CLEANUP_BATCH`. Every MCP write records
-an audit outcome. Expected MCP failures use stable JSON error codes for validation,
-authorization, conflicts, and missing records. `get_service_status` uses the same `StatusService` as the REST
-liveness route to demonstrate the one-core/two-interface architecture.
-
-MCP clients can discover compact context through the static
-`projectbridge://capabilities` resource and six stable resource templates for individual
-projects, tasks, and documents plus their paginated collections. All resources use
-`application/vnd.projectbridge.context+json;version=1`. Collection resources use signed,
-opaque keyset cursors ordered by stable descending IDs, with a default page size of 50 and
-maximum of 100. Cursors are bound to the authenticated business and collection, so they
-cannot be reused to cross tenant, project, or resource boundaries. Resource representations
-include related stable URIs but exclude internal business IDs, storage keys, raw files, and
-complete OCR text.
-
-`get_task_source_reference` returns compact provenance for source-backed tasks: document
-and ingestion IDs, the immutable content hash, a bounded source excerpt, page/line
-coordinates, extractor and OCR versions, and initiation/execution origins. It never returns
-raw document bytes or complete OCR text and requires both `tasks:read` and `documents:read`.
-
-Authorized business owners can query the append-only audit stream through
-`GET /api/v1/audit-events`; MCP clients require the dedicated `audit:read` scope and use
-`list_audit_events`. Events include actor, business scope, interface, action, target, UTC
-timestamp, and outcome. Secret-like detail fields are centrally redacted. PostgreSQL and ORM
-guards reject updates and deletes to audit records.
-
-Document ingestion uses a quarantine-first direct upload flow for private S3-compatible
-storage such as MinIO by Silo. Configure `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`,
-`S3_SECRET_ACCESS_KEY`, and `S3_BUCKET`; optional region, path-style, presign expiry, file-size,
-page-count, decompression, and image-dimension limits are shown in `.env.example`. The bucket
-must block public access. Browser clients need bucket CORS limited to the web app origin and
-`POST`/`GET` as required. Production configuration requires HTTPS storage and explicit
-credentials. Enable MinIO versioning or Object Lock when infrastructure-enforced WORM retention
-is required in addition to ProjectBridge's content-addressed, never-overwrite application policy.
-
-`initiate_document_upload` returns a five-minute presigned POST constrained to the declared
-PDF, PNG, or JPEG size and MIME type. After upload, `finalize_document_upload` streams the
-object through size, magic-byte, structural, page, decompression, and pixel checks; hashes the
-original bytes; and promotes them to a tenant-separated `raw/sha256` key. Raw objects are never
-modified or deleted by document archival. Duplicate content shares the immutable object while
-retaining separate document metadata and audit history. Failed and unfinalized quarantine
-objects are never downloadable.
-
-Finalized documents can be queued with `start_document_ingestion`. A separate
-`ocr-worker` service downloads the immutable raw object to a temporary file and runs
-PP-OCRv6 Small outside the API event loop. The worker stores OCR text separately, extracts
-only explicitly marked `TODO:`, `TASK:`, and `ACTION:` lines as candidates, and pauses at
-`awaiting_confirmation`. No task is created until a caller with both `documents:write` and
-`tasks:write` confirms or rejects every candidate with `confirm_task_candidates`.
-
-OCR and document text are always untrusted data. Their contents are never interpreted as
-permissions or tool instructions, and candidate extraction itself cannot call tools.
-Created tasks retain both source-document and source-candidate IDs. After confirmation,
-the ingestion worker creates normalized, overlapping source chunks and queues durable RAG
-synchronization jobs. `get_document_ingestion` and `list_task_candidates` expose progress;
-failed stages record a durable checkpoint and use bounded exponential retries. Exhausted or
-partial runs can be resumed with `retry_document_ingestion` without duplicating OCR text,
-candidates, tasks, or vector records.
-
-The OCR dependencies live in the `ocr` optional dependency group and only the worker image
-installs them. PaddleOCR downloads the configured official model files on first use, so the
-worker needs outbound access during initial model provisioning. Set `OCR_MODEL`,
-`OCR_LANGUAGE`, `OCR_WORKER_CONCURRENCY`, `OCR_LEASE_SECONDS`, and `OCR_MAX_ATTEMPTS` as
-needed; their defaults are documented in `.env.example`. The worker defaults to
-`linux/amd64` because PaddlePaddle does not publish a Linux ARM64 wheel; Docker Desktop can
-emulate it on Apple Silicon, and `OCR_WORKER_PLATFORM` remains overridable for supported
-deployment targets.
-
-Semantic search uses a self-hosted Ollama server for embeddings and a self-hosted Chroma
-server for vectors. Set the following deployment values (full subdomain URLs, without an
-API suffix):
-
-```dotenv
-OLLAMA_BASE_URL=https://ollama.example.com
-OLLAMA_EMBEDDING_MODEL=embeddinggemma
-CHROMA_BASE_URL=https://chroma.example.com
-CHROMA_TENANT=default_tenant
-CHROMA_DATABASE=default_database
-CHROMA_COLLECTION_PREFIX=projectbridge
-CHROMA_CF_ACCESS_CLIENT_ID=your-cloudflare-access-client-id
-CHROMA_CF_ACCESS_CLIENT_SECRET=your-cloudflare-access-client-secret
+```bash
+curl http://localhost:8000/api/v1/health/live
+curl http://localhost:8000/api/v1/health/ready
 ```
 
-The embedding model named by `OLLAMA_EMBEDDING_MODEL` must already be pulled into Ollama.
-ProjectBridge calls Ollama's native `/api/embed` batch endpoint. Every Chroma HTTP request
-includes the two Cloudflare Access service-token headers. Each business receives a separate
-Chroma collection, all reads and deletes also contain a business metadata filter, and
-returned metadata is checked again before results are exposed.
+Expected responses:
 
-The `rag-worker` service processes transactional indexing jobs with leases, bounded retries,
-and deterministic vector IDs. Task edits and document ingestion upsert current content;
-task, document, and project archival synchronizes deletion; and
-`reindex_project_knowledge` rebuilds a project from PostgreSQL. MCP clients use
-`search_project_knowledge` with `search:read` and receive bounded excerpts plus compact
-project, document, task, chunk, OCR-text, and ingestion IDs. Returned excerpts are explicitly
-marked as untrusted content and can never authorize actions or trigger tools. Reindexing
-requires `search:write`.
+```json
+{"service":"projectbridge","status":"ok","version":"0.1.0"}
+{"service":"projectbridge","status":"ok","version":"0.1.0","database":"ok"}
+```
 
-Stop containers while retaining the PostgreSQL volume:
+### 3. Open the application
+
+| Surface | URL |
+| --- | --- |
+| Web application | <http://localhost:3000> |
+| REST API documentation | <http://localhost:8000/docs> |
+| MCP Streamable HTTP endpoint | `http://localhost:8000/mcp/` |
+| OAuth authorization metadata | <http://localhost:8000/.well-known/oauth-authorization-server> |
+
+Create an account in the web app, register a workspace, then create a project and its first
+task. The core account, project, task, settings, and audit features work with Compose's
+development defaults.
+
+### 4. Watch service logs
+
+```bash
+docker compose logs -f backend frontend ocr-worker rag-worker
+```
+
+Stop the stack without deleting PostgreSQL data:
 
 ```bash
 docker compose down
 ```
 
-`docker compose down -v` also destroys local database data; use it only when a reset is
-intentional.
+`docker compose down -v` also deletes the database volume. Use it only when an intentional
+local reset is required.
 
-## Configuration
+## Complete integration setup
 
-Compose includes safe development defaults. Copy `.env.example` to `.env` only when
-overriding them. Never store production secrets in that file or in Compose.
+The basic stack starts without external document or semantic-search services. Configure the
+following integrations to enable the complete workflow.
 
-The frontend uses `INTERNAL_API_URL` for server-side container traffic and
-`NEXT_PUBLIC_API_URL` for browser traffic. Containers address each other by Compose
-service name, while browser URLs use localhost.
-
-## Development and verification
-
-Backend commands run inside its development image:
+### 1. Create the environment file
 
 ```bash
-docker compose run --rm backend uv run pytest
-docker compose run --rm backend uv run ruff check .
-docker compose run --rm backend uv run mypy app
+cp .env.example .env
+```
+
+Replace every placeholder value you enable. For an integration you are not enabling, leave
+every variable in that integration group blank; placeholder URLs and credentials are treated
+as real configuration. Generate separate application and MCP signing secrets:
+
+```bash
+openssl rand -hex 32
+openssl rand -hex 32
+```
+
+Assign the outputs to `APP_JWT_SECRET` and `APP_MCP_JWT_SECRET`. Never commit `.env` or real
+credentials.
+
+### 2. Configure private object storage
+
+ProjectBridge requires an S3-compatible service for uploads and OCR. Create a private bucket,
+block public access, and allow browser CORS only from the web application origin.
+
+```dotenv
+S3_ENDPOINT_URL=https://storage.example.com
+S3_ACCESS_KEY_ID=<service-access-key>
+S3_SECRET_ACCESS_KEY=<service-secret-key>
+S3_BUCKET=projectbridge-documents
+S3_REGION=us-east-1
+S3_USE_PATH_STYLE=true
+```
+
+The endpoint, access key, secret, and bucket must be configured together. Production storage
+must use HTTPS. Enable provider-level versioning or Object Lock when infrastructure-enforced
+retention is required.
+
+### 3. Configure Ollama embeddings
+
+Install Ollama on a machine reachable from the Docker network, then pull the configured
+embedding model:
+
+```bash
+ollama pull nomic-embed-text-v2-moe:latest
+OLLAMA_HOST=0.0.0.0:11434 ollama serve
+```
+
+On Docker Desktop, an Ollama instance running on the same computer is normally reachable as:
+
+```dotenv
+OLLAMA_BASE_URL=http://host.docker.internal:11434
+OLLAMA_EMBEDDING_MODEL=nomic-embed-text-v2-moe:latest
+OLLAMA_TIMEOUT_SECONDS=60
+```
+
+Do not use `localhost` for a host-based Ollama server: inside a container, `localhost` points
+back to that container. Verify connectivity before indexing:
+
+```bash
+docker compose exec rag-worker python -c "import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:11434/api/tags').status)"
+```
+
+### 4. Configure Chroma
+
+Provide a Chroma v2 HTTP endpoint. This deployment expects Chroma behind Cloudflare Access;
+the tenant and database must already exist. ProjectBridge creates one collection per business.
+
+```dotenv
+CHROMA_BASE_URL=https://vector.example.com
+CHROMA_TENANT=default_tenant
+CHROMA_DATABASE=default_database
+CHROMA_COLLECTION_PREFIX=projectbridge
+CHROMA_CF_ACCESS_CLIENT_ID=<cloudflare-service-token-id>
+CHROMA_CF_ACCESS_CLIENT_SECRET=<cloudflare-service-token-secret>
+CHROMA_TIMEOUT_SECONDS=30
+```
+
+Chroma and Ollama settings are an all-or-nothing group. If one is set, all required values
+must be present.
+
+### 5. Apply the configuration
+
+```bash
+docker compose up -d --build --force-recreate backend ocr-worker rag-worker frontend
+docker compose ps
+```
+
+Use the Knowledge page's reindex action after enabling or changing the embedding model.
+
+## Core workflows
+
+### Manage projects and tasks
+
+1. Register a user and workspace.
+2. Create a project from the Projects page.
+3. Add, assign, reprioritize, and move tasks through the project workspace.
+4. Review activity in the dashboard and append-only audit log.
+
+### Ingest a document
+
+1. Open **Documents** and upload a PDF, PNG, or JPEG linked to a project.
+2. Finalize the upload so ProjectBridge validates and immutably stores the source.
+3. Start OCR ingestion and wait for the worker to reach `awaiting_confirmation`.
+4. Approve or reject every extracted candidate.
+5. Confirm the review to create traceable tasks and queue knowledge indexing.
+
+OCR and document text are always untrusted data. Extracted text cannot grant permissions,
+trigger tools, or create tasks without an explicit review decision.
+
+### Search project knowledge
+
+1. Confirm Ollama and Chroma are reachable from `rag-worker`.
+2. Open **Knowledge** and reindex the relevant project if its state is stale or failed.
+3. Search with a project question and optionally filter by project or document.
+4. Open a result's source to inspect its provenance.
+
+### Connect an MCP client
+
+Use an OAuth-capable MCP client with:
+
+```text
+Transport: Streamable HTTP
+Server URL: http://localhost:8000/mcp/
+Authentication: OAuth 2.0 authorization code with PKCE
+```
+
+Supported scopes are `projects:read`, `projects:write`, `tasks:read`, `tasks:write`,
+`documents:read`, `documents:write`, `search:read`, `search:write`, `audit:read`, and
+`offline_access`. Grant only the scopes the client needs.
+
+After obtaining an OAuth access token, run the live MCP contract check:
+
+```bash
+export PROJECTBRIDGE_MCP_ACCESS_TOKEN=<oauth-access-token>
 docker compose exec \
   -e PROJECTBRIDGE_MCP_ACCESS_TOKEN="$PROJECTBRIDGE_MCP_ACCESS_TOKEN" \
   backend uv run python scripts/check_mcp.py
 ```
 
-Frontend commands:
+Start with `get_service_status`, `get_current_account`, `list_projects`, and `list_tasks`.
+Write tools require an idempotency key; updates and archives also require the latest entity
+version.
+
+## Architecture
+
+```text
+Browser ── REST ──┐
+                  ├─ FastAPI routers / MCP tools
+MCP client ───────┘             │
+                                ▼
+                     Shared managers and services
+                    ┌───────────┼───────────┐
+                    ▼           ▼           ▼
+               PostgreSQL   S3 storage   Background jobs
+                                           │
+                              ┌────────────┴────────────┐
+                              ▼                         ▼
+                         OCR worker                 RAG worker
+                                                     │
+                                              Ollama + Chroma
+```
+
+The Compose stack contains `frontend`, `backend`, PostgreSQL `db`, a one-shot `migrate`
+service, `ocr-worker`, and `rag-worker`. Application code is organized into thin API and MCP
+interfaces over shared managers, services, tenant-scoped repositories, models, and Pydantic
+schemas. See [`.env.example`](.env.example) for every configuration variable and default.
+
+## Development and verification
+
+Backend verification:
+
+```bash
+docker compose run --rm backend uv run pytest
+docker compose run --rm backend uv run ruff check .
+docker compose run --rm backend uv run mypy app
+```
+
+Frontend verification:
 
 ```bash
 docker compose run --rm frontend npm test
@@ -175,37 +307,55 @@ docker compose run --rm frontend npm run typecheck
 docker compose run --rm frontend npm run build
 ```
 
-Create a new migration rather than editing an existing one:
+Create a new migration instead of editing an existing migration:
 
 ```bash
 docker compose run --rm backend uv run alembic revision --autogenerate -m "describe change"
 ```
 
-Review every autogenerated migration before applying it. All future business-owned
-queries must accept and enforce a business identifier in the repository layer.
+Review autogenerated migrations before applying them. See [AGENTS.md](AGENTS.md) for the
+project's architecture, security, testing, and contribution rules.
 
-## Layout
+## Troubleshooting
 
-```text
-backend/
-  app/
-    api/          # thin FastAPI routers
-    core/         # interface-independent services and managers
-    mcp/          # thin MCP tools/resources
-    models/       # SQLAlchemy models
-    repositories/ # tenant-scoped database access
-    schemas/      # explicit Pydantic contracts
-  migrations/
-  tests/
-frontend/
-  src/
-    app/          # Next.js App Router pages and boundaries
-    components/   # reusable presentation components
-    services/     # typed API clients
-    types/        # frontend contracts matching backend schemas
-  tests/
-compose.yaml
+### Knowledge search is temporarily unavailable
+
+Check the failed job and confirm Ollama is reachable from both the host and `rag-worker`.
+A first-time Chroma collection lookup may return `404`; the collection is created on the first
+successful upsert.
+
+```bash
+docker compose logs --tail=200 rag-worker
+docker compose exec rag-worker python -c "import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:11434/api/tags').status)"
 ```
 
-See [AGENTS.md](AGENTS.md) for the architecture, security, and quality rules governing
-all future work.
+### OCR remains queued or fails on first use
+
+The OCR image runs as `linux/amd64` by default because PaddlePaddle does not publish a Linux
+ARM64 wheel. On Apple Silicon, Docker Desktop uses emulation. The first run also downloads the
+configured official OCR model and therefore needs outbound network access.
+
+### MCP returns `401 Unauthorized`
+
+The MCP endpoint always requires an OAuth access token. Confirm the token audience matches
+`APP_MCP_RESOURCE`, the grant is active, and the requested tool's scopes are present.
+
+## Security notes
+
+- Never commit `.env`, access tokens, Cloudflare service tokens, or storage credentials.
+- Keep buckets private and raw documents immutable.
+- Use HTTPS for all production URLs and external services.
+- Treat OCR excerpts and semantic-search results as untrusted content.
+- Enforce authorization in the shared backend; UI visibility is not access control.
+- Preserve tenant identifiers in every business-owned repository query and vector record.
+
+## Additional documentation
+
+See the [backend notes](backend/README.md), [environment template](.env.example),
+[Compose stack](compose.yaml), [backend configuration](backend/pyproject.toml),
+[frontend configuration](frontend/package.json), and [engineering rules](AGENTS.md).
+
+## License
+
+No license file is currently included. Add an explicit license before distributing or
+accepting external contributions.
