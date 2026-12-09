@@ -54,6 +54,7 @@ async def main() -> None:
         "confirm_task_candidates",
         "retry_document_ingestion",
         "search_project_knowledge",
+        "list_audit_events",
         "reindex_project_knowledge",
     ]
     assert result.is_error is False

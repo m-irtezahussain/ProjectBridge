@@ -33,6 +33,7 @@ def _append_query(url: str, **values: str) -> str:
 
 
 @router.get("/.well-known/oauth-protected-resource")
+@router.get("/.well-known/oauth-protected-resource/mcp")
 async def protected_resource_metadata() -> dict[str, object]:
     settings = get_settings()
     return {

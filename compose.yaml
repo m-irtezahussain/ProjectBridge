@@ -8,7 +8,7 @@ x-backend-environment: &backend-environment
   APP_JWT_ACCESS_MINUTES: ${APP_JWT_ACCESS_MINUTES:-15}
   APP_REFRESH_SLIDING_DAYS: ${APP_REFRESH_SLIDING_DAYS:-7}
   APP_REFRESH_ABSOLUTE_DAYS: ${APP_REFRESH_ABSOLUTE_DAYS:-30}
-  DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://projectbridge:projectbridge-dev-only@db:5432/projectbridge}
+  DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@${POSTGRES_HOST:?Set POSTGRES_HOST in .env}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:?Set POSTGRES_DB in .env}?ssl=${POSTGRES_SSL_MODE:-require}"
   APP_CORS_ORIGINS: '${APP_CORS_ORIGINS:-["http://localhost:3000","http://127.0.0.1:3000","http://0.0.0.0:3000"]}'
   APP_MCP_ALLOWED_HOSTS: '${APP_MCP_ALLOWED_HOSTS:-["localhost","localhost:*","127.0.0.1","127.0.0.1:*"]}'
   APP_MCP_ALLOWED_ORIGINS: '${APP_MCP_ALLOWED_ORIGINS:-["http://localhost:3000"]}'
@@ -64,35 +64,12 @@ x-backend-environment: &backend-environment
   RAG_MAX_ATTEMPTS: ${RAG_MAX_ATTEMPTS:-5}
 
 services:
-  db:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-projectbridge}
-      POSTGRES_USER: ${POSTGRES_USER:-projectbridge}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-projectbridge-dev-only}
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    restart: unless-stopped
-
   migrate:
     build:
       context: ./backend
       target: development
     command: ["uv", "run", "alembic", "upgrade", "head"]
     environment: *backend-environment
-    depends_on:
-      db:
-        condition: service_healthy
-        restart: true
-
   backend:
     build:
       context: ./backend
@@ -114,9 +91,6 @@ services:
       - ./backend:/workspace
       - backend-venv:/workspace/.venv
     depends_on:
-      db:
-        condition: service_healthy
-        restart: true
       migrate:
         condition: service_completed_successfully
     healthcheck:
@@ -138,9 +112,6 @@ services:
       target: ocr-worker
     environment: *backend-environment
     depends_on:
-      db:
-        condition: service_healthy
-        restart: true
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
@@ -152,9 +123,6 @@ services:
       target: rag-worker
     environment: *backend-environment
     depends_on:
-      db:
-        condition: service_healthy
-        restart: true
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
@@ -192,7 +160,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  postgres-data:
   backend-venv:
   frontend-node-modules:
   frontend-next:

@@ -32,9 +32,9 @@ export function PasswordField({ autoComplete, id, label, name = "password", onCh
         name={name}
         type={visible ? "text" : "password"}
         autoComplete={autoComplete}
-        minLength={8}
+        minLength={15}
         maxLength={128}
-        placeholder="At least 8 characters"
+        placeholder="At least 15 characters"
         required
         onChange={(event) => onChange?.(event.target.value)}
       />

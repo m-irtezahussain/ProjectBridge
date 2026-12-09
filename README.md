@@ -57,23 +57,42 @@ own object storage, embedding service, vector database, TLS, and secret manageme
 
 - Git
 - Docker Desktop or Docker Engine with Docker Compose v2
+- A hosted PostgreSQL server reachable from Docker
 - At least 8 GB of available memory; OCR images are comparatively large
 
 Python and Node.js are only required when running services directly on the host. The
 containerized development stack uses Python 3.12 and Node.js 22.
 
-### 1. Clone and start the development stack
+### 1. Clone and configure the development stack
 
 Replace `<repository-url>` with this repository's Git URL.
 
 ```bash
 git clone <repository-url> projectbridge
 cd projectbridge
+cp .env.example .env
+```
+
+Set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and
+`POSTGRES_PASSWORD` in `.env` to the hosted PostgreSQL credentials. Hosted providers normally
+require `POSTGRES_SSL_MODE=require`. URL-encode reserved URL characters in the username or
+password because Compose uses these values to construct `DATABASE_URL`.
+
+Generate separate application and MCP signing secrets and place them in `.env`:
+
+```bash
+openssl rand -hex 32
+openssl rand -hex 32
+```
+
+Assign the outputs to `APP_JWT_SECRET` and `APP_MCP_JWT_SECRET`, then start the stack:
+
+```bash
 docker compose up --build --wait
 ```
 
-Compose builds the application, starts PostgreSQL, applies Alembic migrations, and launches
-the API, web app, OCR worker, and RAG worker.
+Compose connects to the hosted PostgreSQL server, applies Alembic migrations, and launches
+the API, web app, OCR worker, and RAG worker. It does not run a local database container.
 
 ### 2. Verify the backend
 
@@ -99,8 +118,7 @@ Expected responses:
 | OAuth authorization metadata | <http://localhost:8000/.well-known/oauth-authorization-server> |
 
 Create an account in the web app, register a workspace, then create a project and its first
-task. The core account, project, task, settings, and audit features work with Compose's
-development defaults.
+task.
 
 ### 4. Watch service logs
 
@@ -108,24 +126,24 @@ development defaults.
 docker compose logs -f backend frontend ocr-worker rag-worker
 ```
 
-Stop the stack without deleting PostgreSQL data:
+Stop the application stack:
 
 ```bash
 docker compose down
 ```
 
-`docker compose down -v` also deletes the database volume. Use it only when an intentional
-local reset is required.
+Hosted PostgreSQL data is not managed or deleted by Compose. The backend and frontend
+dependency volumes remain local development caches.
 
 ## Complete integration setup
 
 The basic stack starts without external document or semantic-search services. Configure the
 following integrations to enable the complete workflow.
 
-### 1. Create the environment file
+### 1. Complete the environment file
 
 ```bash
-cp .env.example .env
+cp .env.example .env  # Skip when created during Quickstart.
 ```
 
 Replace every placeholder value you enable. For an integration you are not enabling, leave
@@ -283,10 +301,11 @@ MCP client ───────┘             │
                                               Ollama + Chroma
 ```
 
-The Compose stack contains `frontend`, `backend`, PostgreSQL `db`, a one-shot `migrate`
-service, `ocr-worker`, and `rag-worker`. Application code is organized into thin API and MCP
-interfaces over shared managers, services, tenant-scoped repositories, models, and Pydantic
-schemas. See [`.env.example`](.env.example) for every configuration variable and default.
+The Compose stack contains `frontend`, `backend`, a one-shot `migrate` service, `ocr-worker`,
+and `rag-worker`. All backend services connect to the hosted PostgreSQL server configured in
+`.env`. Application code is organized into thin API and MCP interfaces over shared managers,
+services, tenant-scoped repositories, models, and Pydantic schemas. See
+[`.env.example`](.env.example) for every configuration variable and default.
 
 ## Development and verification
 
