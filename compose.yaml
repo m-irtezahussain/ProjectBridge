@@ -2,32 +2,39 @@ name: projectbridge
 
 x-backend-environment: &backend-environment
   APP_ENV: ${APP_ENV:-development}
+
   APP_JWT_SECRET: ${APP_JWT_SECRET:-projectbridge-development-secret-change-before-production}
   APP_JWT_ISSUER: ${APP_JWT_ISSUER:-projectbridge-api}
   APP_JWT_AUDIENCE: ${APP_JWT_AUDIENCE:-projectbridge-web}
   APP_JWT_ACCESS_MINUTES: ${APP_JWT_ACCESS_MINUTES:-15}
   APP_REFRESH_SLIDING_DAYS: ${APP_REFRESH_SLIDING_DAYS:-7}
   APP_REFRESH_ABSOLUTE_DAYS: ${APP_REFRESH_ABSOLUTE_DAYS:-30}
+
   DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@${POSTGRES_HOST:?Set POSTGRES_HOST in .env}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:?Set POSTGRES_DB in .env}?ssl=${POSTGRES_SSL_MODE:-require}"
-  APP_CORS_ORIGINS: '${APP_CORS_ORIGINS:-["http://localhost:3000","http://127.0.0.1:3000","http://0.0.0.0:3000"]}'
+
+  APP_CORS_ORIGINS: '${APP_CORS_ORIGINS:-["http://localhost:3003","http://127.0.0.1:3003","http://0.0.0.0:3003"]}'
+  APP_WEB_URL: ${APP_WEB_URL:-http://localhost:3003}
+
   APP_MCP_ALLOWED_HOSTS: '${APP_MCP_ALLOWED_HOSTS:-["localhost","localhost:*","127.0.0.1","127.0.0.1:*"]}'
-  APP_MCP_ALLOWED_ORIGINS: '${APP_MCP_ALLOWED_ORIGINS:-["http://localhost:3000"]}'
-  APP_WEB_URL: ${APP_WEB_URL:-http://localhost:3000}
+  APP_MCP_ALLOWED_ORIGINS: '${APP_MCP_ALLOWED_ORIGINS:-["http://localhost:3003","http://127.0.0.1:3003"]}'
+  APP_MCP_ISSUER: ${APP_MCP_ISSUER:-http://localhost:8020}
+  APP_MCP_RESOURCE: ${APP_MCP_RESOURCE:-http://localhost:8020/mcp/}
+  APP_MCP_JWT_SECRET: ${APP_MCP_JWT_SECRET:-projectbridge-mcp-development-secret-change-before-production}
+  APP_MCP_ACCESS_MINUTES: ${APP_MCP_ACCESS_MINUTES:-15}
+  APP_MCP_REFRESH_DAYS: ${APP_MCP_REFRESH_DAYS:-30}
+  APP_MCP_AUTHORIZATION_CODE_MINUTES: ${APP_MCP_AUTHORIZATION_CODE_MINUTES:-5}
+
+  MCP_IDEMPOTENCY_LEASE_SECONDS: ${MCP_IDEMPOTENCY_LEASE_SECONDS:-60}
+  MCP_IDEMPOTENCY_RETENTION_HOURS: ${MCP_IDEMPOTENCY_RETENTION_HOURS:-168}
+  MCP_IDEMPOTENCY_CLEANUP_BATCH: ${MCP_IDEMPOTENCY_CLEANUP_BATCH:-500}
+
   SMTP_HOST: ${SMTP_HOST:-}
   SMTP_PORT: ${SMTP_PORT:-587}
   SMTP_USERNAME: ${SMTP_USERNAME:-}
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
   SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
-  APP_MCP_ISSUER: ${APP_MCP_ISSUER:-http://localhost:8000}
-  APP_MCP_RESOURCE: ${APP_MCP_RESOURCE:-http://localhost:8000/mcp/}
-  APP_MCP_JWT_SECRET: ${APP_MCP_JWT_SECRET:-projectbridge-mcp-development-secret-change-before-production}
-  APP_MCP_ACCESS_MINUTES: ${APP_MCP_ACCESS_MINUTES:-15}
-  APP_MCP_REFRESH_DAYS: ${APP_MCP_REFRESH_DAYS:-30}
-  APP_MCP_AUTHORIZATION_CODE_MINUTES: ${APP_MCP_AUTHORIZATION_CODE_MINUTES:-5}
-  MCP_IDEMPOTENCY_LEASE_SECONDS: ${MCP_IDEMPOTENCY_LEASE_SECONDS:-60}
-  MCP_IDEMPOTENCY_RETENTION_HOURS: ${MCP_IDEMPOTENCY_RETENTION_HOURS:-168}
-  MCP_IDEMPOTENCY_CLEANUP_BATCH: ${MCP_IDEMPOTENCY_CLEANUP_BATCH:-500}
+
   S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
   S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
   S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
@@ -35,17 +42,20 @@ x-backend-environment: &backend-environment
   S3_REGION: ${S3_REGION:-us-east-1}
   S3_USE_PATH_STYLE: ${S3_USE_PATH_STYLE:-true}
   S3_PRESIGN_EXPIRY_SECONDS: ${S3_PRESIGN_EXPIRY_SECONDS:-300}
+
   DOCUMENT_MAX_BYTES: ${DOCUMENT_MAX_BYTES:-26214400}
   DOCUMENT_MAX_PAGES: ${DOCUMENT_MAX_PAGES:-100}
   DOCUMENT_MAX_IMAGE_PIXELS: ${DOCUMENT_MAX_IMAGE_PIXELS:-40000000}
   DOCUMENT_MAX_IMAGE_DIMENSION: ${DOCUMENT_MAX_IMAGE_DIMENSION:-20000}
   DOCUMENT_MAX_DECOMPRESSED_BYTES: ${DOCUMENT_MAX_DECOMPRESSED_BYTES:-209715200}
+
   OCR_MODEL: ${OCR_MODEL:-PP-OCRv6_small}
   OCR_LANGUAGE: ${OCR_LANGUAGE:-en}
   OCR_WORKER_CONCURRENCY: ${OCR_WORKER_CONCURRENCY:-1}
   OCR_POLL_SECONDS: ${OCR_POLL_SECONDS:-2}
   OCR_LEASE_SECONDS: ${OCR_LEASE_SECONDS:-600}
   OCR_MAX_ATTEMPTS: ${OCR_MAX_ATTEMPTS:-5}
+
   CHROMA_BASE_URL: ${CHROMA_BASE_URL:-}
   CHROMA_TENANT: ${CHROMA_TENANT:-default_tenant}
   CHROMA_DATABASE: ${CHROMA_DATABASE:-default_database}
@@ -53,9 +63,11 @@ x-backend-environment: &backend-environment
   CHROMA_CF_ACCESS_CLIENT_ID: ${CHROMA_CF_ACCESS_CLIENT_ID:-}
   CHROMA_CF_ACCESS_CLIENT_SECRET: ${CHROMA_CF_ACCESS_CLIENT_SECRET:-}
   CHROMA_TIMEOUT_SECONDS: ${CHROMA_TIMEOUT_SECONDS:-30}
+
   OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
   OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-}
   OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-60}
+
   RAG_CHUNK_CHARACTERS: ${RAG_CHUNK_CHARACTERS:-1200}
   RAG_CHUNK_OVERLAP_CHARACTERS: ${RAG_CHUNK_OVERLAP_CHARACTERS:-150}
   RAG_WORKER_CONCURRENCY: ${RAG_WORKER_CONCURRENCY:-2}
@@ -70,6 +82,10 @@ services:
       target: development
     command: ["uv", "run", "alembic", "upgrade", "head"]
     environment: *backend-environment
+    networks:
+      - default
+      - sysanctum-net
+
   backend:
     build:
       context: ./backend
@@ -86,10 +102,13 @@ services:
       - "8000"
     environment: *backend-environment
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8020:8000"
     volumes:
       - ./backend:/workspace
       - backend-venv:/workspace/.venv
+    networks:
+      - default
+      - sysanctum-net
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -111,6 +130,9 @@ services:
       context: ./backend
       target: ocr-worker
     environment: *backend-environment
+    networks:
+      - default
+      - sysanctum-net
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -122,6 +144,9 @@ services:
       context: ./backend
       target: rag-worker
     environment: *backend-environment
+    networks:
+      - default
+      - sysanctum-net
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -132,17 +157,25 @@ services:
     build:
       context: ./frontend
       target: development
-    command: ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
+    command:
+      - npm
+      - run
+      - dev
+      - --
+      - --hostname
+      - 0.0.0.0
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8020}
       INTERNAL_API_URL: http://backend:8000
       WATCHPACK_POLLING: "true"
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3003:3000"
     volumes:
       - ./frontend:/workspace
       - frontend-node-modules:/workspace/node_modules
       - frontend-next:/workspace/.next
+    networks:
+      - default
     depends_on:
       backend:
         condition: service_healthy
@@ -164,3 +197,6 @@ volumes:
   frontend-node-modules:
   frontend-next:
 
+networks:
+  sysanctum-net:
+    external: true
